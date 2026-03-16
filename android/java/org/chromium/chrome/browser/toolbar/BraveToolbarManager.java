@@ -332,7 +332,7 @@ public class BraveToolbarManager extends ToolbarManager
     }
 
     private void initBraveBottomControls() {
-        ViewStub bottomControlsStub = (ViewStub) mActivity.findViewById(R.id.bottom_controls_stub);
+        ViewStub bottomControlsStub = (ViewStub) mActivity.findViewById(R.id.tab_group_ui_container_stub);
         mBottomControls =
                 (BraveScrollingBottomViewResourceFrameLayout) bottomControlsStub.inflate();
 
