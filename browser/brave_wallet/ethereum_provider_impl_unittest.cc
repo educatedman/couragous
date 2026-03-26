@@ -209,9 +209,7 @@ class EthereumProviderImplUnitTest : public testing::Test {
     BraveWalletServiceDelegateImpl::SetActiveWebContentsForTesting(
         web_contents_.get());
     permissions::PermissionRequestManager::CreateForWebContents(web_contents());
-    asset_ratio_service_ =
-        AssetRatioServiceFactory::GetServiceForContext(browser_context());
-    asset_ratio_service_->SetAPIRequestHelperForTesting(
+    asset_ratio_service_ = std::make_unique<AssetRatioService>(
         url_loader_factory_.GetSafeWeakWrapper());
     brave_wallet_service_ = std::make_unique<BraveWalletService>(
         url_loader_factory_.GetSafeWeakWrapper(),
@@ -913,15 +911,12 @@ class EthereumProviderImplUnitTest : public testing::Test {
   network::TestURLLoaderFactory url_loader_factory_;
   std::unique_ptr<EthereumProviderImpl> provider_;
 
- private:
   TestingPrefServiceSimple local_state_;
   content::TestWebContentsFactory factory_;
   std::unique_ptr<content::TestWebContents> web_contents_;
   base::ScopedTempDir temp_dir_;
   TestingProfile profile_;
-  raw_ptr<AssetRatioService> asset_ratio_service_;
-
- protected:
+  std::unique_ptr<AssetRatioService> asset_ratio_service_;
   std::unique_ptr<BraveWalletService> brave_wallet_service_;
 };
 

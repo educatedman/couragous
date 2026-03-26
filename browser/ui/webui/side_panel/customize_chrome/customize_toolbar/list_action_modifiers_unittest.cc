@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/containers/fixed_flat_set.h"
+#include "base/functional/callback_helpers.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
 #include "brave/components/brave_news/common/buildflags/buildflags.h"
 #include "brave/components/brave_rewards/core/buildflags/buildflags.h"
@@ -35,7 +36,7 @@
 
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
 #include "brave/browser/brave_wallet/brave_wallet_context_utils.h"
-#include "brave/components/brave_wallet/browser/pref_names.h"
+#include "brave/browser/brave_wallet/brave_wallet_service_factory.h"
 #endif
 
 #if BUILDFLAG(ENABLE_AI_CHAT)
@@ -127,6 +128,11 @@ class ListActionModifiersUnitTest : public testing::Test {
   }
 
   void TearDown() override { web_contents_ = nullptr; }
+
+#if BUILDFLAG(ENABLE_BRAVE_WALLET)
+  brave_wallet::BraveWalletServiceFactory::NotNullForTesting
+      brave_wallet_service_factory_not_null_for_testing_;
+#endif
 
   brave_l10n::test::ScopedDefaultLocale scoped_locale_{"en_US"};
   content::BrowserTaskEnvironment task_environment_;
@@ -315,8 +321,8 @@ TEST_F(ListActionModifiersUnitTest,
 TEST_F(ListActionModifiersUnitTest,
        ApplyBraveSpecificModifications_WalletShouldNotBeAddedWhenDisabled) {
   // Wallet should be available by default.
-  ASSERT_TRUE(
-      brave_wallet::IsAllowedForContext(web_contents_->GetBrowserContext()));
+  ASSERT_TRUE(brave_wallet::IsBraveWalletServiceAvailable(
+      web_contents_->GetBrowserContext()));
   auto modified_actions = customize_chrome::ApplyBraveSpecificModifications(
       web_contents_.get(), GetBasicActions());
   auto wallet_action_it =
@@ -324,11 +330,13 @@ TEST_F(ListActionModifiersUnitTest,
                         &side_panel::customize_chrome::mojom::Action::id);
   ASSERT_NE(wallet_action_it, modified_actions.end());
 
-  // Disable Wallet in prefs.
-  prefs()->SetManagedPref(brave_wallet::kBraveWalletDisabledByPolicy,
-                          base::Value(true));
-  ASSERT_FALSE(
-      brave_wallet::IsAllowedForContext(web_contents_->GetBrowserContext()));
+  // Simulate wallet is disabled in prefs by making the service factory return
+  // nullptr.
+  brave_wallet::BraveWalletServiceFactory::GetInstance()->SetTestingFactory(
+      web_contents_->GetBrowserContext(), base::NullCallback());
+
+  ASSERT_FALSE(brave_wallet::IsBraveWalletServiceAvailable(
+      web_contents_->GetBrowserContext()));
 
   modified_actions = customize_chrome::ApplyBraveSpecificModifications(
       web_contents_.get(), GetBasicActions());
@@ -404,8 +412,8 @@ TEST_F(ListActionModifiersUnitTest,
   ASSERT_TRUE(ai_chat::IsAIChatEnabled(prefs()));
 #endif  // BUILDFLAG(ENABLE_AI_CHAT)
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
-  ASSERT_TRUE(
-      brave_wallet::IsAllowedForContext(web_contents_->GetBrowserContext()));
+  ASSERT_TRUE(brave_wallet::IsBraveWalletServiceAvailable(
+      web_contents_->GetBrowserContext()));
 #endif
 #if BUILDFLAG(ENABLE_BRAVE_REWARDS)
   ASSERT_TRUE(brave_rewards::IsSupportedForProfile(

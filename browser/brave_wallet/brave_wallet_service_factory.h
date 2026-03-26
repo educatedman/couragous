@@ -7,6 +7,7 @@
 #define BRAVE_BROWSER_BRAVE_WALLET_BRAVE_WALLET_SERVICE_FACTORY_H_
 
 #include <memory>
+#include <optional>
 
 #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"
@@ -30,6 +31,16 @@ class BraveWalletServiceFactory : public BrowserContextKeyedServiceFactory {
       content::BrowserContext* context);
   static BraveWalletServiceFactory* GetInstance();
 
+  // Scoped override for `BraveWalletServiceFactory::ServiceIsNULLWhileTesting`
+  // behavior.
+  class NotNullForTesting {
+   public:
+    NotNullForTesting();
+    NotNullForTesting(const NotNullForTesting&) = delete;
+    NotNullForTesting& operator=(const NotNullForTesting&) = delete;
+    ~NotNullForTesting();
+  };
+
  private:
   friend base::NoDestructor<BraveWalletServiceFactory>;
 
@@ -40,6 +51,7 @@ class BraveWalletServiceFactory : public BrowserContextKeyedServiceFactory {
   BraveWalletServiceFactory& operator=(const BraveWalletServiceFactory&) =
       delete;
 
+  // BrowserContextKeyedServiceFactory:
   std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(
       content::BrowserContext* context) const override;
   content::BrowserContext* GetBrowserContextToUse(
