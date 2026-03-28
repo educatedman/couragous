@@ -64,30 +64,45 @@ class AdBlockService {
   class SourceProviderObserver : public AdBlockResourceProvider::Observer,
                                  public AdBlockFiltersProvider::Observer {
    public:
-    SourceProviderObserver(AdBlockService* owner, bool engine_is_default);
+    SourceProviderObserver(AdBlockService* owner,
+                           base::FilePath cache_dir,
+                           PrefService* local_state,
+                           bool engine_is_default);
 
     SourceProviderObserver(const SourceProviderObserver&) = delete;
     SourceProviderObserver& operator=(const SourceProviderObserver&) = delete;
     ~SourceProviderObserver() override;
 
-   private:
-    void OnFilterSetCallbackLoaded(
-        base::OnceCallback<void(rust::Box<adblock::FilterSet>*)> cb);
-    void OnFilterSetCreated(std::unique_ptr<rust::Box<adblock::FilterSet>>);
+    void PreloadCachedDAT(DATFileDataBuffer dat);
 
     // AdBlockFiltersProvider::Observer
-    void OnChanged(bool is_default_engine) override;
+    void OnChanged(bool is_default_engine, base::Time timestamp) override;
 
+   private:
+    void OnFilterSetCallbackLoaded(
+        base::Time timestamp,
+        base::OnceCallback<void(rust::Box<adblock::FilterSet>*)> cb);
+    void OnFilterSetCreated(base::Time timestamp,
+                            std::unique_ptr<rust::Box<adblock::FilterSet>>);
+
+    void OnPreloadCachedDAT(bool success);
+
+    void LoadResources();
     // AdBlockResourceProvider::Observer
     void OnResourcesLoaded(AdblockResourceStorageBox) override;
 
     std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set_;
+    base::Time timestamp_;
     raw_ptr<AdBlockEngine> adblock_engine_ = nullptr;               // not owned
     raw_ptr<AdBlockResourceProvider> resource_provider_ = nullptr;  // not owned
     raw_ptr<AdBlockResourceProvider> custom_resource_provider_ =
         nullptr;  // not owned
     raw_ptr<AdBlockFiltersProviderManager> filters_provider_manager_ =
         nullptr;  // not owned
+
+    base::FilePath cache_dir_;
+    raw_ptr<PrefService> local_state_;
+    std::string_view cache_timestamp_pref_;
 
     scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
@@ -104,6 +119,8 @@ class AdBlockService {
   AdBlockService(const AdBlockService&) = delete;
   AdBlockService& operator=(const AdBlockService&) = delete;
   ~AdBlockService();
+
+  void ActivateFilterLoading();
 
   adblock::BlockerResult ShouldStartRequest(
       const GURL& url,
@@ -153,6 +170,10 @@ class AdBlockService {
   friend class brave_shields::TestFiltersProvider;
 
   static std::string g_ad_block_dat_file_version_;
+
+  void OnReadCachedDATFiles(
+      std::optional<std::pair<DATFileDataBuffer, DATFileDataBuffer>>
+          read_result);
 
   AdBlockDefaultResourceProvider* default_resource_provider();
   AdBlockComponentFiltersProvider* default_filters_provider() {

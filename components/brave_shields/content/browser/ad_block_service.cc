@@ -13,6 +13,7 @@
 #include "base/debug/leak_annotations.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/strings/strcat.h"
@@ -41,17 +42,56 @@
 
 namespace brave_shields {
 
+namespace {
+constexpr char kAdblockCacheDir[] = "adblock_cache";
+
+std::optional<std::pair<DATFileDataBuffer, DATFileDataBuffer>>
+ReadCachedDATFiles(base::FilePath cache_dir) {
+  if (!base::DirectoryExists(cache_dir)) {
+    base::CreateDirectory(cache_dir);
+    return std::nullopt;
+  }
+
+  base::FilePath default_engine_dat_file = cache_dir.AppendASCII("engine0.dat");
+  base::FilePath additional_engine_dat_file =
+      cache_dir.AppendASCII("engine1.dat");
+  if (!base::PathExists(default_engine_dat_file) ||
+      !base::PathExists(additional_engine_dat_file)) {
+    return std::nullopt;
+  }
+
+  auto default_engine_dat = base::ReadFileToBytes(default_engine_dat_file);
+  if (!default_engine_dat) {
+    return std::nullopt;
+  }
+  auto additional_engine_dat =
+      base::ReadFileToBytes(additional_engine_dat_file);
+  if (!additional_engine_dat) {
+    return std::nullopt;
+  }
+
+  return std::make_optional(std::make_pair(std::move(*default_engine_dat),
+                                           std::move(*additional_engine_dat)));
+}
+}  // namespace
+
 AdBlockService::SourceProviderObserver::SourceProviderObserver(
     AdBlockService* owner,
+    base::FilePath cache_dir,
+    PrefService* local_state,
     bool engine_is_default)
     : adblock_engine_(engine_is_default
                           ? owner->default_engine_.get()
                           : owner->additional_filters_engine_.get()),
       resource_provider_(owner->resource_provider_.get()),
       filters_provider_manager_(owner->filters_provider_manager()),
+      cache_dir_(cache_dir),
+      local_state_(local_state),
+      cache_timestamp_pref_(engine_is_default
+                                ? prefs::kAdBlockDefaultCacheTimestamp
+                                : prefs::kAdBlockAdditionalCacheTimestamp),
       task_runner_(owner->GetTaskRunner()) {
   filters_provider_manager_->AddObserver(this);
-  OnChanged(engine_is_default);
 }
 
 AdBlockService::SourceProviderObserver::~SourceProviderObserver() {
@@ -59,19 +99,58 @@ AdBlockService::SourceProviderObserver::~SourceProviderObserver() {
   resource_provider_->RemoveObserver(this);
 }
 
-void AdBlockService::SourceProviderObserver::OnChanged(bool is_default_engine) {
+void AdBlockService::SourceProviderObserver::OnChanged(bool is_default_engine,
+                                                       base::Time timestamp) {
   if (adblock_engine_->IsDefaultEngine() != is_default_engine) {
     // Skip updates of another engine.
     return;
   }
+  int64_t cache_timestamp_value = local_state_->GetInt64(cache_timestamp_pref_);
+  base::Time cache_timestamp =
+      base::Time::FromMillisecondsSinceUnixEpoch(cache_timestamp_value);
+  // Add 1 millisecond since `timestamp` may have microsecond resolution
+  if (cache_timestamp_value != 0 &&
+      (timestamp <= cache_timestamp + base::Milliseconds(1) ||
+       cache_timestamp > base::Time::Now())) {
+    // Skip updates that have already been cached.
+    return;
+  }
   auto on_loaded_cb = base::BindOnce(
       &AdBlockService::SourceProviderObserver::OnFilterSetCallbackLoaded,
-      weak_factory_.GetWeakPtr());
+      weak_factory_.GetWeakPtr(), timestamp);
   filters_provider_manager_->LoadFilterSetForEngine(is_default_engine,
                                                     std::move(on_loaded_cb));
 }
 
+void AdBlockService::SourceProviderObserver::PreloadCachedDAT(
+    DATFileDataBuffer dat) {
+  task_runner_->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(
+          [](base::WeakPtr<AdBlockEngine> engine, DATFileDataBuffer dat) {
+            if (engine) {
+              // Resources will be loaded when available
+              auto empty_resources = adblock::new_empty_resource_storage();
+              return engine->Load(true, std::move(dat), *empty_resources);
+            }
+            return false;
+          },
+          adblock_engine_->AsWeakPtr(), std::move(dat)),
+      base::BindOnce(
+          &AdBlockService::SourceProviderObserver::OnPreloadCachedDAT,
+          weak_factory_.GetWeakPtr()));
+}
+
+void AdBlockService::SourceProviderObserver::OnPreloadCachedDAT(bool success) {
+  if (success) {
+    LoadResources();
+  } else {
+    OnChanged(adblock_engine_->IsDefaultEngine(), base::Time());
+  }
+}
+
 void AdBlockService::SourceProviderObserver::OnFilterSetCallbackLoaded(
+    base::Time timestamp,
     base::OnceCallback<void(rust::Box<adblock::FilterSet>*)> cb) {
   task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
@@ -85,17 +164,23 @@ void AdBlockService::SourceProviderObserver::OnFilterSetCallbackLoaded(
           std::move(cb)),
       base::BindOnce(
           &AdBlockService::SourceProviderObserver::OnFilterSetCreated,
-          weak_factory_.GetWeakPtr()));
+          weak_factory_.GetWeakPtr(), timestamp));
 }
 
-void AdBlockService::SourceProviderObserver::OnFilterSetCreated(
-    std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set) {
-  TRACE_EVENT("brave.adblock", "OnFilterSetCreated");
-  filter_set_ = std::move(filter_set);
+void AdBlockService::SourceProviderObserver::LoadResources() {
   // multiple AddObserver calls are ignored
   resource_provider_->AddObserver(this);
   resource_provider_->LoadResources(base::BindOnce(
       &SourceProviderObserver::OnResourcesLoaded, weak_factory_.GetWeakPtr()));
+}
+
+void AdBlockService::SourceProviderObserver::OnFilterSetCreated(
+    base::Time timestamp,
+    std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set) {
+  TRACE_EVENT("brave.adblock", "OnFilterSetCreated");
+  filter_set_ = std::move(filter_set);
+  timestamp_ = std::move(timestamp);
+  LoadResources();
 }
 
 void AdBlockService::SourceProviderObserver::OnResourcesLoaded(
@@ -111,16 +196,23 @@ void AdBlockService::SourceProviderObserver::OnResourcesLoaded(
                        },
                        adblock_engine_->AsWeakPtr(), std::move(storage)));
   } else {
+    std::string filename = base::StrCat(
+        {"engine", adblock_engine_->IsDefaultEngine() ? "0" : "1", ".dat"});
+    auto cache_file = cache_dir_.AppendASCII(filename);
     auto engine_load_callback = base::BindOnce(
         [](base::WeakPtr<AdBlockEngine> engine,
            std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set,
-           AdblockResourceStorageBox storage) {
+           AdblockResourceStorageBox storage, base::FilePath cache_file,
+           base::Time timestamp) {
           if (engine) {
             engine->Load(std::move(*filter_set.get()), *storage);
+            base::WriteFile(cache_file, engine->Serialize());
           }
         },
         adblock_engine_->AsWeakPtr(), std::move(filter_set_),
-        std::move(storage));
+        std::move(storage), cache_file, timestamp_);
+    local_state_->SetInt64(cache_timestamp_pref_,
+                           timestamp_.InMillisecondsSinceUnixEpoch());
     task_runner_->PostTask(FROM_HERE, std::move(engine_load_callback));
   }
 }
@@ -289,6 +381,12 @@ AdBlockService::subscription_service_manager() {
   return subscription_service_manager_.get();
 }
 
+void AdBlockService::ActivateFilterLoading() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  default_service_observer_->OnChanged(true, base::Time());
+  additional_filters_service_observer_->OnChanged(false, base::Time());
+}
+
 AdBlockService::AdBlockService(
     PrefService* local_state,
     std::string locale,
@@ -325,6 +423,12 @@ AdBlockService::AdBlockService(
         features::kAdblockOverrideRegexDiscardPolicyDiscardUnusedSec.Get();
     SetupDiscardPolicy(policy);
   }
+
+  base::FilePath cache_dir = profile_dir_.AppendASCII(kAdblockCacheDir);
+  GetTaskRunner()->PostTaskAndReplyWithResult(
+      FROM_HERE, base::BindOnce(&ReadCachedDATFiles, cache_dir),
+      base::BindOnce(&AdBlockService::OnReadCachedDATFiles,
+                     weak_factory_.GetWeakPtr()));
 
   auto default_resource_provider =
       std::make_unique<AdBlockDefaultResourceProvider>(
@@ -363,10 +467,11 @@ AdBlockService::AdBlockService(
             filters_provider_manager_.get());
   }
 
-  default_service_observer_ =
-      std::make_unique<SourceProviderObserver>(this, true);
+  default_service_observer_ = std::make_unique<SourceProviderObserver>(
+      this, cache_dir, local_state_, true);
   additional_filters_service_observer_ =
-      std::make_unique<SourceProviderObserver>(this, false);
+      std::make_unique<SourceProviderObserver>(this, cache_dir, local_state_,
+                                               false);
 }
 
 AdBlockService::~AdBlockService() {
@@ -374,6 +479,19 @@ AdBlockService::~AdBlockService() {
   // therefore they leak during shutdown.
   ANNOTATE_LEAKING_OBJECT_PTR(default_engine_.get());
   ANNOTATE_LEAKING_OBJECT_PTR(additional_filters_engine_.get());
+}
+
+void AdBlockService::OnReadCachedDATFiles(
+    std::optional<std::pair<DATFileDataBuffer, DATFileDataBuffer>>
+        read_result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!read_result) {
+    ActivateFilterLoading();
+  } else {
+    default_service_observer_->PreloadCachedDAT(std::move(read_result->first));
+    additional_filters_service_observer_->PreloadCachedDAT(
+        std::move(read_result->second));
+  }
 }
 
 void AdBlockService::EnableTag(const std::string& tag, bool enabled) {
@@ -445,6 +563,7 @@ void RegisterPrefsForAdBlockService(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(
       prefs::kAdBlockMobileNotificationsListSettingTouched, false);
   registry->RegisterStringPref(prefs::kAdBlockCustomFilters, std::string());
+  registry->RegisterInt64Pref(prefs::kAdBlockCustomFiltersLastModified, 0);
   registry->RegisterDictionaryPref(prefs::kAdBlockRegionalFilters);
   registry->RegisterDictionaryPref(prefs::kAdBlockListSubscriptions);
   registry->RegisterBooleanPref(prefs::kAdBlockCheckedDefaultRegion, false);
@@ -452,6 +571,8 @@ void RegisterPrefsForAdBlockService(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(prefs::kAdBlockOnlyModeEnabled, false);
   registry->RegisterBooleanPref(
       prefs::kAdBlockOnlyModeWasEnabledForSupportedLocale, false);
+  registry->RegisterInt64Pref(prefs::kAdBlockDefaultCacheTimestamp, 0);
+  registry->RegisterInt64Pref(prefs::kAdBlockAdditionalCacheTimestamp, 0);
 }
 
 void RegisterPrefsForAdBlockServiceForMigration(PrefRegistrySimple* registry) {
