@@ -38,6 +38,7 @@ constexpr char kProceduralActionsScript[] =
           CC.hasProceduralActions = CC.proceduralActionFilters.length > 0;
           if (CC.hasProceduralActions &&
               typeof CC.executeProceduralActions === 'function') {
+            CC.proceduralActionsStarted = true;
             const run = () => CC.executeProceduralActions();
             if (document.readyState !== 'loading') {
               run();
