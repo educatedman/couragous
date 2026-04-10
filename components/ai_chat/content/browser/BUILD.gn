@@ -35,6 +35,11 @@ static_library("browser") {
     ]
   }
 
+  public_deps = [
+    "//mojo/public/cpp/bindings",
+    "//third_party/blink/public/mojom:mojom_platform",
+  ]
+
   deps = [
     "//base",
     "//brave/components/ai_chat/core/browser",
