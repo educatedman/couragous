@@ -6,6 +6,7 @@
 #include "brave/browser/ui/browser_commands.h"
 
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <stack>
@@ -16,15 +17,19 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/file_util_icu.h"
 #include "base/i18n/time_formatting.h"
+#include "base/time/time.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/path_service.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/thread_pool.h"
 #include "brave/app/brave_command_ids.h"
 #include "brave/browser/brave_shields/brave_shields_tab_helper.h"
 #include "brave/browser/debounce/debounce_service_factory.h"
@@ -37,6 +42,9 @@
 #include "brave/browser/ui/views/frame/vertical_tabs/vertical_tab_strip_widget_delegate_view.h"
 #include "brave/browser/ui/views/tabs/vertical_tab_utils.h"
 #include "brave/browser/url_sanitizer/url_sanitizer_service_factory.h"
+#include "brave/browser/workspace/brave_workspace.h"
+#include "brave/browser/workspace/brave_workspace_service.h"
+#include "brave/browser/workspace/brave_workspace_service_factory.h"
 #include "brave/components/brave_vpn/common/buildflags/buildflags.h"
 #include "brave/components/constants/pref_names.h"
 #include "brave/components/containers/buildflags/buildflags.h"
@@ -54,6 +62,8 @@
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_finder.h"
+#include "chrome/browser/ui/browser_list.h"
 #include "chrome/browser/ui/browser_navigator.h"
 #include "chrome/browser/ui/browser_navigator_params.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -89,6 +99,8 @@
 
 #if defined(TOOLKIT_VIEWS)
 #include "brave/browser/ui/views/frame/brave_browser_view.h"
+#include "brave/browser/ui/views/workspace/open_workspace_dialog.h"
+#include "brave/browser/ui/views/workspace/save_workspace_dialog.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
@@ -152,6 +164,95 @@ std::vector<int> GetSelectedIndices(Browser* browser) {
   CHECK(!indices.empty())
       << "Returning empty indices could case infinite recursion";
   return indices;
+}
+
+void DoRestoreWorkspace(Profile* profile,
+                        std::optional<BraveWorkspace> workspace) {
+  if (!workspace) {
+    LOG(ERROR) << "Could not load workspace";
+    return;
+  }
+
+  for (const auto& window : workspace->windows) {
+    if (window.tabs.empty()) {
+      continue;
+    }
+
+    Browser* new_browser = chrome::OpenEmptyWindow(
+        profile, /*should_trigger_session_restore=*/false);
+    if (!new_browser) {
+      continue;
+    }
+
+    auto* tsm = new_browser->tab_strip_model();
+    std::map<std::string, tab_groups::TabGroupId> group_id_map;
+    std::vector<int> tab_index_map;
+
+    bool first_tab = true;
+    for (size_t i = 0; i < window.tabs.size(); ++i) {
+      const WorkspaceTab& tab = window.tabs[i];
+
+      NavigateParams params(new_browser, tab.url,
+                            ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+      if (first_tab) {
+        params.disposition = WindowOpenDisposition::CURRENT_TAB;
+        first_tab = false;
+      } else {
+        params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
+        params.tabstrip_index = static_cast<int>(i);
+      }
+      if (tab.pinned) {
+        params.tabstrip_add_types |= AddTabTypes::ADD_PINNED;
+      }
+      Navigate(&params);
+
+      int actual_index = -1;
+      if (params.navigated_or_inserted_contents) {
+        actual_index =
+            tsm->GetIndexOfWebContents(params.navigated_or_inserted_contents);
+      }
+      if (actual_index < 0) {
+        actual_index = static_cast<int>(tab_index_map.size());
+      }
+      tab_index_map.push_back(actual_index);
+    }
+
+    for (size_t i = 0; i < window.tabs.size(); ++i) {
+      const WorkspaceTab& tab = window.tabs[i];
+      if (!tab.group_id || i >= tab_index_map.size()) {
+        continue;
+      }
+      int actual_index = tab_index_map[i];
+      if (actual_index < 0 || actual_index >= tsm->count()) {
+        continue;
+      }
+      auto it = group_id_map.find(*tab.group_id);
+      if (it == group_id_map.end()) {
+        tab_groups::TabGroupId new_id = tsm->AddToNewGroup({actual_index});
+        group_id_map.emplace(*tab.group_id, new_id);
+      } else {
+        tsm->AddToExistingGroup({actual_index}, it->second);
+      }
+    }
+
+    for (const auto& group_data : window.tab_groups) {
+      auto it = group_id_map.find(group_data.id);
+      if (it == group_id_map.end()) {
+        continue;
+      }
+      tab_groups::TabGroupVisualData visual_data(
+          group_data.name,
+          static_cast<tab_groups::TabGroupColorId>(group_data.color),
+          group_data.collapsed);
+      tsm->ChangeTabGroupVisuals(it->second, visual_data);
+    }
+
+    int clamped_active = std::clamp(window.active_tab_index, 0,
+                                    std::max(0, tsm->count() - 1));
+    if (clamped_active < tsm->count()) {
+      tsm->ActivateTabAt(clamped_active);
+    }
+  }
 }
 
 }  // namespace
@@ -1128,6 +1229,137 @@ void ForcePasteInBrowser(Browser* browser) {
     return;
   }
   ForcePasteInWebContents(contents);
+}
+
+void SaveWorkspace(Browser* calling_browser, const std::string& name) {
+  if (name.empty()) {
+    return;
+  }
+
+  auto* service = BraveWorkspaceServiceFactory::GetForProfile(
+      calling_browser->profile());
+  if (!service) {
+    return;
+  }
+
+  BraveWorkspace workspace;
+  workspace.name = name;
+  workspace.created_at = base::Time::Now();
+
+  auto browsers =
+      chrome::FindAllTabbedBrowsersWithProfile(calling_browser->profile());
+  for (Browser* browser : browsers) {
+    if (browser->profile() != calling_browser->profile() ||
+        !browser->is_type_normal()) {
+      continue;
+    }
+
+    WorkspaceWindow window;
+    auto* tsm = browser->tab_strip_model();
+    window.active_tab_index = tsm->active_index();
+
+    // Build a mapping from TabGroupId → workspace-local string ID and collect
+    // group metadata in the same pass.
+    std::map<tab_groups::TabGroupId, std::string> group_str_map;
+    int group_counter = 0;
+
+    if (tsm->group_model()) {
+      for (const tab_groups::TabGroupId& group_id :
+           tsm->group_model()->ListTabGroups()) {
+        std::string str_id = base::NumberToString(group_counter++);
+        group_str_map[group_id] = str_id;
+
+        auto* group = tsm->group_model()->GetTabGroup(group_id);
+        if (!group || !group->visual_data()) {
+          continue;
+        }
+
+        WorkspaceTabGroup group_data;
+        group_data.id = str_id;
+        group_data.name = group->visual_data()->title();
+        group_data.color = static_cast<int>(group->visual_data()->color());
+        group_data.collapsed = group->visual_data()->is_collapsed();
+        window.tab_groups.push_back(std::move(group_data));
+      }
+    }
+
+    for (int i = 0; i < tsm->count(); ++i) {
+      content::WebContents* contents = tsm->GetWebContentsAt(i);
+      if (!contents) {
+        continue;
+      }
+
+      WorkspaceTab tab;
+      tab.url = contents->GetLastCommittedURL();
+      // Fall back to visible URL for tabs that haven't committed yet.
+      if (!tab.url.is_valid() || tab.url.is_empty()) {
+        tab.url = contents->GetVisibleURL();
+      }
+      tab.title = contents->GetTitle();
+      tab.pinned = tsm->IsTabPinned(i);
+
+      std::optional<tab_groups::TabGroupId> group_id =
+          tsm->GetTabGroupForTab(i);
+      if (group_id.has_value()) {
+        auto it = group_str_map.find(*group_id);
+        if (it != group_str_map.end()) {
+          tab.group_id = it->second;
+        }
+      }
+
+      window.tabs.push_back(std::move(tab));
+    }
+
+    if (!window.tabs.empty()) {
+      workspace.windows.push_back(std::move(window));
+    }
+  }
+
+  if (workspace.windows.empty()) {
+    return;
+  }
+
+  base::FilePath path = service->GetWorkspaceFilePath(name);
+  base::ThreadPool::PostTask(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+       base::TaskShutdownBehavior::BLOCK_SHUTDOWN},
+      base::BindOnce(
+          [](BraveWorkspace ws, base::FilePath p) {
+            BraveWorkspaceService::WriteWorkspaceToDisk(ws, p);
+          },
+          std::move(workspace), std::move(path)));
+}
+
+void ShowSaveWorkspaceDialog(Browser* browser) {
+#if defined(TOOLKIT_VIEWS)
+  SaveWorkspaceDialog::Show(browser);
+#endif
+}
+
+void ShowOpenWorkspaceDialog(Browser* browser) {
+#if defined(TOOLKIT_VIEWS)
+  OpenWorkspaceDialog::Show(browser);
+#endif
+}
+
+void RestoreWorkspace(Browser* calling_browser, const std::string& name) {
+  auto* service = BraveWorkspaceServiceFactory::GetForProfile(
+      calling_browser->profile());
+  if (!service) {
+    return;
+  }
+
+  Profile* profile = calling_browser->profile();
+  base::FilePath path = service->GetWorkspaceFilePath(name);
+
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+       base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+      base::BindOnce(&BraveWorkspaceService::ReadWorkspaceFromDisk,
+                     std::move(path)),
+      base::BindOnce(&DoRestoreWorkspace, base::Unretained(profile)));
 }
 
 void ForcePasteInWebContents(content::WebContents* web_contents) {

@@ -15,6 +15,7 @@
 #include "base/notreached.h"
 #include "brave/app/brave_command_ids.h"
 #include "brave/browser/ui/toolbar/app_menu_icons.h"
+#include "brave/grit/brave_generated_resources.h"
 #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
 #include "brave/components/commander/common/buildflags/buildflags.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -298,6 +299,24 @@ void BraveAppMenuModel::BuildMoreToolsSubMenu() {
   if (IsCommandIdEnabled(IDC_SHOW_BRAVE_SYNC)) {
     more_tools_menu_model->InsertItemWithStringIdAt(
         next_target_index++, IDC_SHOW_BRAVE_SYNC, IDS_SHOW_BRAVE_SYNC);
+    need_separator = true;
+  }
+
+  if (need_separator) {
+    more_tools_menu_model->InsertSeparatorAt(next_target_index++,
+                                             ui::NORMAL_SEPARATOR);
+    need_separator = false;
+  }
+
+  if (IsCommandIdEnabled(IDC_SAVE_WORKSPACE)) {
+    more_tools_menu_model->InsertItemWithStringIdAt(
+        next_target_index++, IDC_SAVE_WORKSPACE, IDS_SAVE_WORKSPACE);
+    need_separator = true;
+  }
+
+  if (IsCommandIdEnabled(IDC_OPEN_WORKSPACE)) {
+    more_tools_menu_model->InsertItemWithStringIdAt(
+        next_target_index++, IDC_OPEN_WORKSPACE, IDS_OPEN_WORKSPACE);
     need_separator = true;
   }
 
