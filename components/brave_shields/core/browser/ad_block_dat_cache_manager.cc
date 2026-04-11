@@ -74,8 +74,7 @@ std::string AdBlockDATCacheManager::ComputeCombinedCacheKey(
   return base::JoinString(keys, "|");
 }
 
-bool AdBlockDATCacheManager::ShouldLoadFilterSet(
-    bool is_default_engine) const {
+bool AdBlockDATCacheManager::ShouldLoadFilterSet(bool is_default_engine) const {
   if (!base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
     return true;
   }
@@ -115,9 +114,8 @@ void AdBlockDATCacheManager::WriteDATFile(
             }
             return base::ImportantFileWriter::WriteFileAtomically(
                 cache_path,
-                std::string_view(
-                    reinterpret_cast<const char*>(dat.data()),
-                    dat.size()));
+                std::string_view(reinterpret_cast<const char*>(dat.data()),
+                                 dat.size()));
           },
           std::move(dat),
           cache_dir_.AppendASCII(is_default_engine ? kAdBlockEngine0DATCache
@@ -127,14 +125,14 @@ void AdBlockDATCacheManager::WriteDATFile(
 
 void AdBlockDATCacheManager::ReadCachedDATFiles(
     base::OnceCallback<void(std::optional<DATFileDataBuffer>,
-                             std::optional<DATFileDataBuffer>)> on_complete) {
+                            std::optional<DATFileDataBuffer>)> on_complete) {
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE,
       {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
       base::BindOnce(&ReadCachedDATFilesFromDisk, cache_dir_),
       base::BindOnce(
           [](base::OnceCallback<void(std::optional<DATFileDataBuffer>,
-                                      std::optional<DATFileDataBuffer>)>
+                                     std::optional<DATFileDataBuffer>)>
                  callback,
              std::pair<std::optional<DATFileDataBuffer>,
                        std::optional<DATFileDataBuffer>> result) {

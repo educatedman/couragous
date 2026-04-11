@@ -163,7 +163,8 @@ TEST_F(AdBlockDATCacheManagerTest, ReadCachedDATFilesReturnsData) {
             "additional");
 }
 
-TEST_F(AdBlockDATCacheManagerTest, ReadCachedDATFilesReturnsNulloptWhenMissing) {
+TEST_F(AdBlockDATCacheManagerTest,
+       ReadCachedDATFilesReturnsNulloptWhenMissing) {
   AdBlockDATCacheManager cache(&prefs_, &manager_, profile_dir_.GetPath());
 
   std::optional<DATFileDataBuffer> default_dat;

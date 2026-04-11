@@ -173,10 +173,13 @@ class AdBlockServiceTest : public AdBlockServiceTestBase {
   // provider set. This simulates a previous session that cached the DAT files.
   void SetCacheHashesFromProviders() {
     auto service = CreateService();
-    prefs_.SetString(prefs::kAdBlockDefaultCacheHash,
-                     service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
-    prefs_.SetString(prefs::kAdBlockAdditionalCacheHash,
-                     service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(false));
+    prefs_.SetString(
+        prefs::kAdBlockDefaultCacheHash,
+        service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
+    prefs_.SetString(
+        prefs::kAdBlockAdditionalCacheHash,
+        service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(
+            false));
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -609,10 +612,14 @@ TEST_F(AdBlockServiceQueuedTest, MatchingCacheHashSkipsFilterSetLoad) {
   {
     auto temp_service = CreateServiceWithTaskRunner(
         base::MakeRefCounted<base::TestMockTimeTaskRunner>());
-    prefs_.SetString(prefs::kAdBlockDefaultCacheHash,
-                     temp_service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
-    prefs_.SetString(prefs::kAdBlockAdditionalCacheHash,
-                     temp_service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(false));
+    prefs_.SetString(
+        prefs::kAdBlockDefaultCacheHash,
+        temp_service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(
+            true));
+    prefs_.SetString(
+        prefs::kAdBlockAdditionalCacheHash,
+        temp_service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(
+            false));
   }
 
   auto service_task_runner =
@@ -654,8 +661,9 @@ TEST_F(AdBlockServiceQueuedTest, MatchingCacheHashSkipsFilterSetLoad) {
   auto provider = std::make_unique<TestFiltersProvider>(
       "||from-filter-set.com^", /*engine_is_default=*/true);
   provider->RegisterAsSourceProvider(service.get());
-  prefs_.SetString(prefs::kAdBlockDefaultCacheHash,
-                   service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
+  prefs_.SetString(
+      prefs::kAdBlockDefaultCacheHash,
+      service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
 
   // Drain tasks from the provider registration.
   while (service_task_runner->HasPendingTask()) {

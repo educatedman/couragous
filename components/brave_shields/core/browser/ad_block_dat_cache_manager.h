@@ -58,7 +58,7 @@ class AdBlockDATCacheManager {
   // Reads cached DAT files from disk. Calls |on_complete| with the results.
   void ReadCachedDATFiles(
       base::OnceCallback<void(std::optional<DATFileDataBuffer>,
-                               std::optional<DATFileDataBuffer>)> on_complete);
+                              std::optional<DATFileDataBuffer>)> on_complete);
 
   // Whether DAT loading from cache is still allowed (becomes false after
   // the first filter set load).

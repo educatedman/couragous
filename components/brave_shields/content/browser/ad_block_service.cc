@@ -199,9 +199,8 @@ AdBlockService::AdBlockService(
       local_state_, filters_provider_manager_.get(), profile_dir_);
 
   if (base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
-    dat_cache_manager_->ReadCachedDATFiles(
-        base::BindOnce(&AdBlockService::OnReadCachedDATFiles,
-                       weak_factory_.GetWeakPtr()));
+    dat_cache_manager_->ReadCachedDATFiles(base::BindOnce(
+        &AdBlockService::OnReadCachedDATFiles, weak_factory_.GetWeakPtr()));
   }
 
   component_service_manager_ = std::make_unique<AdBlockComponentServiceManager>(
@@ -230,9 +229,9 @@ AdBlockService::AdBlockService(
   const auto make_on_resources_loaded_callback = base::BindRepeating(
       &AdBlockService::OnResourcesLoaded, base::Unretained(this));
 
-  const auto should_load_filter_state_callback = base::BindRepeating(
-      &AdBlockDATCacheManager::ShouldLoadFilterSet,
-      base::Unretained(dat_cache_manager_.get()));
+  const auto should_load_filter_state_callback =
+      base::BindRepeating(&AdBlockDATCacheManager::ShouldLoadFilterSet,
+                          base::Unretained(dat_cache_manager_.get()));
 
   default_service_observer_ = std::make_unique<SourceProviderObserver>(
       make_on_resources_loaded_callback, resource_provider_.get(),
@@ -304,8 +303,8 @@ void AdBlockService::OnResourcesLoaded(
               }
               cache_manager->WriteDATFile(
                   is_default_engine, std::move(serialized_dat),
-                  base::BindOnce(&AdBlockService::OnDatCached,
-                                 service, is_default_engine));
+                  base::BindOnce(&AdBlockService::OnDatCached, service,
+                                 is_default_engine));
             },
             weak_factory_.GetWeakPtr(), dat_cache_manager_.get(),
             is_default_engine));
@@ -332,7 +331,6 @@ void AdBlockService::NotifyOnDATLoaded(bool is_default_engine, bool success) {
     observer.OnDATFileLoaded(is_default_engine, success);
   }
 }
-
 
 void AdBlockService::OnDatCached(bool is_default_engine, bool success) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -421,7 +419,6 @@ void AdBlockService::SetupDiscardPolicy(
       base::BindOnce(&AdBlockEngineWrapper::SetupDiscardPolicy,
                      base::Unretained(engine_wrapper_.get()), policy));
 }
-
 
 void RegisterPrefsForAdBlockService(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(prefs::kAdBlockCookieListSettingTouched, false);
