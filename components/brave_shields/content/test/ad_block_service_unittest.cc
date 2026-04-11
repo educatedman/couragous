@@ -174,9 +174,9 @@ class AdBlockServiceTest : public AdBlockServiceTestBase {
   void SetCacheHashesFromProviders() {
     auto service = CreateService();
     prefs_.SetString(prefs::kAdBlockDefaultCacheHash,
-                     service->ComputeCombinedCacheKeyForTesting(true));
+                     service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
     prefs_.SetString(prefs::kAdBlockAdditionalCacheHash,
-                     service->ComputeCombinedCacheKeyForTesting(false));
+                     service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(false));
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -487,7 +487,7 @@ TEST_F(AdBlockServiceQueuedTest, FilterSetLoadingBlocksDATLoading) {
       CreateServiceWithTaskRunner(service_task_runner);
 
   // Verify DAT loading is initially allowed.
-  ASSERT_TRUE(service->GetAllowDatLoadingForTesting());
+  ASSERT_TRUE(service->GetDATCacheManagerForTesting()->allow_dat_loading());
 
   // Verify neither DAT rules nor filter rules are active before loading.
   auto result = service->GetDefaultEngineForTesting().ShouldStartRequest(
@@ -552,7 +552,7 @@ TEST_F(AdBlockServiceQueuedTest, FilterSetLoadingBlocksDATLoading) {
       }
     }
   }
-  ASSERT_FALSE(service->GetAllowDatLoadingForTesting());
+  ASSERT_FALSE(service->GetDATCacheManagerForTesting()->allow_dat_loading());
 
   // Drain thread pool (DAT serialize + write) and main thread (OnDatCached
   // reply) so the cache hash pref is written.
@@ -589,7 +589,7 @@ TEST_F(AdBlockServiceQueuedTest, FilterSetLoadingBlocksDATLoading) {
   EXPECT_TRUE(result.matched);
 
   // DAT rules should NOT be loaded because filter set loading
-  // set allow_load_dat_loading_ = false before DAT callback ran.
+  // set allow_dat_loading = false before DAT callback ran.
   result = service->GetDefaultEngineForTesting().ShouldStartRequest(
       GURL("https://blocked-by-dat.com/script.js"),
       blink::mojom::ResourceType::kScript, "test.com", false, false, false);
@@ -610,9 +610,9 @@ TEST_F(AdBlockServiceQueuedTest, MatchingCacheHashSkipsFilterSetLoad) {
     auto temp_service = CreateServiceWithTaskRunner(
         base::MakeRefCounted<base::TestMockTimeTaskRunner>());
     prefs_.SetString(prefs::kAdBlockDefaultCacheHash,
-                     temp_service->ComputeCombinedCacheKeyForTesting(true));
+                     temp_service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
     prefs_.SetString(prefs::kAdBlockAdditionalCacheHash,
-                     temp_service->ComputeCombinedCacheKeyForTesting(false));
+                     temp_service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(false));
   }
 
   auto service_task_runner =
@@ -655,7 +655,7 @@ TEST_F(AdBlockServiceQueuedTest, MatchingCacheHashSkipsFilterSetLoad) {
       "||from-filter-set.com^", /*engine_is_default=*/true);
   provider->RegisterAsSourceProvider(service.get());
   prefs_.SetString(prefs::kAdBlockDefaultCacheHash,
-                   service->ComputeCombinedCacheKeyForTesting(true));
+                   service->GetDATCacheManagerForTesting()->ComputeCombinedCacheKey(true));
 
   // Drain tasks from the provider registration.
   while (service_task_runner->HasPendingTask()) {
