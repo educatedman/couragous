@@ -74,7 +74,7 @@ std::string AdBlockDATCacheManager::ComputeCombinedCacheKey(
   return base::JoinString(keys, "|");
 }
 
-bool AdBlockDATCacheManager::ShouldLoadFilterState(
+bool AdBlockDATCacheManager::ShouldLoadFilterSet(
     bool is_default_engine) const {
   if (!base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
     return true;

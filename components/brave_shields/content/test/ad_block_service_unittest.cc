@@ -357,7 +357,7 @@ TEST_F(AdBlockServiceTest,
   service->AddObserver(&observer);
 
   // Register a test filters provider for the default engine. The default cache
-  // hash is empty, so ShouldLoadFilterState returns true and loading proceeds.
+  // hash is empty, so ShouldLoadFilterSet returns true and loading proceeds.
   auto provider =
       std::make_unique<TestFiltersProvider>("||default-rule.com^",
                                             /*engine_is_default=*/true);
@@ -443,7 +443,7 @@ TEST_F(AdBlockServiceTest, DifferentProviderContentTriggersReload) {
 TEST_F(AdBlockServiceTest, ProviderWithNulloptCacheKeyTriggersReload) {
   // When a provider's GetCacheKey() returns nullopt (e.g. after invalidation),
   // the filter set should still reload rather than being blocked. This tests
-  // that the hash computation in ShouldLoadFilterState handles nullopt
+  // that the hash computation in ShouldLoadFilterSet handles nullopt
   // providers correctly.
   auto service = CreateService();
 
@@ -598,7 +598,7 @@ TEST_F(AdBlockServiceQueuedTest, FilterSetLoadingBlocksDATLoading) {
 
 TEST_F(AdBlockServiceQueuedTest, MatchingCacheHashSkipsFilterSetLoad) {
   // When cache hash matches the provider's combined content hash, filter set
-  // loading should be skipped (ShouldLoadFilterState returns false).
+  // loading should be skipped (ShouldLoadFilterSet returns false).
   // This test requires queued execution to ensure the DAT loads before any
   // filter set loading would occur.
   CreateCachedDefaultDATFile("||from-cache.com^\n");
@@ -629,7 +629,7 @@ TEST_F(AdBlockServiceQueuedTest, MatchingCacheHashSkipsFilterSetLoad) {
   base::RunLoop().RunUntilIdle();
 
   // The cached DAT rules should be loaded since cache hash matched and
-  // ShouldLoadFilterState returned false, skipping filter set loading.
+  // ShouldLoadFilterSet returned false, skipping filter set loading.
   auto result = service->GetDefaultEngineForTesting().ShouldStartRequest(
       GURL("https://from-cache.com/script.js"),
       blink::mojom::ResourceType::kScript, "test.com", false, false, false);
@@ -650,7 +650,7 @@ TEST_F(AdBlockServiceQueuedTest, MatchingCacheHashSkipsFilterSetLoad) {
   EXPECT_TRUE(result.matched);
 
   // Now register a new provider. Update the cache hash to match the new
-  // combined hash so ShouldLoadFilterState returns false (skip).
+  // combined hash so ShouldLoadFilterSet returns false (skip).
   auto provider = std::make_unique<TestFiltersProvider>(
       "||from-filter-set.com^", /*engine_is_default=*/true);
   provider->RegisterAsSourceProvider(service.get());

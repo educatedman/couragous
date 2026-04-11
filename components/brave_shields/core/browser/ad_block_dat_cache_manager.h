@@ -41,7 +41,7 @@ class AdBlockDATCacheManager {
 
   // Returns true if the engine should be rebuilt from filter lists rather
   // than using the cached DAT.
-  bool ShouldLoadFilterState(bool is_default_engine) const;
+  bool ShouldLoadFilterSet(bool is_default_engine) const;
 
   // Computes the combined cache key from all providers for the given engine.
   std::string ComputeCombinedCacheKey(bool is_default_engine) const;

@@ -231,7 +231,7 @@ AdBlockService::AdBlockService(
       &AdBlockService::OnResourcesLoaded, base::Unretained(this));
 
   const auto should_load_filter_state_callback = base::BindRepeating(
-      &AdBlockDATCacheManager::ShouldLoadFilterState,
+      &AdBlockDATCacheManager::ShouldLoadFilterSet,
       base::Unretained(dat_cache_manager_.get()));
 
   default_service_observer_ = std::make_unique<SourceProviderObserver>(

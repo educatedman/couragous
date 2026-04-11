@@ -48,8 +48,8 @@ TEST_F(AdBlockDATCacheManagerTest, ShouldLoadWhenNoCachedHash) {
   AdBlockDATCacheManager cache(&prefs_, &manager_, profile_dir_.GetPath());
 
   // No cached hash in prefs — should always load.
-  EXPECT_TRUE(cache.ShouldLoadFilterState(true));
-  EXPECT_TRUE(cache.ShouldLoadFilterState(false));
+  EXPECT_TRUE(cache.ShouldLoadFilterSet(true));
+  EXPECT_TRUE(cache.ShouldLoadFilterSet(false));
 }
 
 TEST_F(AdBlockDATCacheManagerTest, ShouldSkipWhenCacheKeyMatches) {
@@ -62,7 +62,7 @@ TEST_F(AdBlockDATCacheManagerTest, ShouldSkipWhenCacheKeyMatches) {
   cache.StoreCacheKey(true);
 
   // Now the combined key matches the cached key — should skip loading.
-  EXPECT_FALSE(cache.ShouldLoadFilterState(true));
+  EXPECT_FALSE(cache.ShouldLoadFilterSet(true));
 }
 
 TEST_F(AdBlockDATCacheManagerTest, ShouldLoadWhenCacheKeyMismatches) {
@@ -75,7 +75,7 @@ TEST_F(AdBlockDATCacheManagerTest, ShouldLoadWhenCacheKeyMismatches) {
   prefs_.SetString(prefs::kAdBlockDefaultCacheHash, "stale_key");
 
   // Combined key won't match — should load.
-  EXPECT_TRUE(cache.ShouldLoadFilterState(true));
+  EXPECT_TRUE(cache.ShouldLoadFilterSet(true));
 }
 
 TEST_F(AdBlockDATCacheManagerTest, StoreCacheKeyWritesToPrefs) {
@@ -204,7 +204,7 @@ TEST_F(AdBlockDATCacheManagerTest, ShouldAlwaysLoadWhenFeatureDisabled) {
   cache.StoreCacheKey(true);
 
   // Even with matching cache, should load when feature is disabled.
-  EXPECT_TRUE(cache.ShouldLoadFilterState(true));
+  EXPECT_TRUE(cache.ShouldLoadFilterSet(true));
 }
 
 }  // namespace brave_shields
