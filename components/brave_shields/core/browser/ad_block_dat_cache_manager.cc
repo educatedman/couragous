@@ -59,9 +59,7 @@ AdBlockDATCacheManager::AdBlockDATCacheManager(
     const base::FilePath& profile_dir)
     : local_state_(local_state),
       provider_manager_(provider_manager),
-      cache_dir_(profile_dir.AppendASCII(kAdblockCacheDir)) {
-  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
-}
+      cache_dir_(profile_dir.AppendASCII(kAdblockCacheDir)) {}
 
 AdBlockDATCacheManager::~AdBlockDATCacheManager() = default;
 

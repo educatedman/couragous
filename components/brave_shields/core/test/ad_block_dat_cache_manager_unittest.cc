@@ -10,9 +10,9 @@
 
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
-#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "brave/components/brave_shields/content/test/test_filters_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider_manager.h"
 #include "brave/components/brave_shields/core/common/features.h"
@@ -118,15 +118,11 @@ TEST_F(AdBlockDATCacheManagerTest, WriteDATFileCreatesCacheFile) {
   AdBlockDATCacheManager cache(&prefs_, &manager_, profile_dir_.GetPath());
 
   DATFileDataBuffer dat_data(100, 'x');
-  bool write_success = false;
+  base::test::TestFuture<bool> future;
 
-  cache.WriteDATFile(
-      true, std::move(dat_data),
-      base::BindOnce([](bool* out, bool success) { *out = success; },
-                     &write_success));
-  task_environment_.RunUntilIdle();
+  cache.WriteDATFile(true, std::move(dat_data), future.GetCallback());
 
-  EXPECT_TRUE(write_success);
+  EXPECT_TRUE(future.Get());
   EXPECT_TRUE(base::PathExists(
       profile_dir_.GetPath().AppendASCII("adblock_cache/engine0.dat")));
 }
@@ -142,20 +138,12 @@ TEST_F(AdBlockDATCacheManagerTest, ReadCachedDATFilesReturnsData) {
 
   AdBlockDATCacheManager cache(&prefs_, &manager_, profile_dir_.GetPath());
 
-  std::optional<DATFileDataBuffer> default_dat;
-  std::optional<DATFileDataBuffer> additional_dat;
+  base::test::TestFuture<std::optional<DATFileDataBuffer>,
+                         std::optional<DATFileDataBuffer>>
+      future;
+  cache.ReadCachedDATFiles(future.GetCallback());
 
-  cache.ReadCachedDATFiles(base::BindOnce(
-      [](std::optional<DATFileDataBuffer>* out_default,
-         std::optional<DATFileDataBuffer>* out_additional,
-         std::optional<DATFileDataBuffer> d,
-         std::optional<DATFileDataBuffer> a) {
-        *out_default = std::move(d);
-        *out_additional = std::move(a);
-      },
-      &default_dat, &additional_dat));
-  task_environment_.RunUntilIdle();
-
+  auto [default_dat, additional_dat] = future.Get();
   ASSERT_TRUE(default_dat.has_value());
   ASSERT_TRUE(additional_dat.has_value());
   EXPECT_EQ(std::string(default_dat->begin(), default_dat->end()), "default");
@@ -167,20 +155,12 @@ TEST_F(AdBlockDATCacheManagerTest,
        ReadCachedDATFilesReturnsNulloptWhenMissing) {
   AdBlockDATCacheManager cache(&prefs_, &manager_, profile_dir_.GetPath());
 
-  std::optional<DATFileDataBuffer> default_dat;
-  std::optional<DATFileDataBuffer> additional_dat;
+  base::test::TestFuture<std::optional<DATFileDataBuffer>,
+                         std::optional<DATFileDataBuffer>>
+      future;
+  cache.ReadCachedDATFiles(future.GetCallback());
 
-  cache.ReadCachedDATFiles(base::BindOnce(
-      [](std::optional<DATFileDataBuffer>* out_default,
-         std::optional<DATFileDataBuffer>* out_additional,
-         std::optional<DATFileDataBuffer> d,
-         std::optional<DATFileDataBuffer> a) {
-        *out_default = std::move(d);
-        *out_additional = std::move(a);
-      },
-      &default_dat, &additional_dat));
-  task_environment_.RunUntilIdle();
-
+  auto [default_dat, additional_dat] = future.Get();
   EXPECT_FALSE(default_dat.has_value());
   EXPECT_FALSE(additional_dat.has_value());
 }
@@ -193,11 +173,29 @@ TEST_F(AdBlockDATCacheManagerTest, AllowDatLoadingFlag) {
   EXPECT_FALSE(cache.allow_dat_loading());
 }
 
-TEST_F(AdBlockDATCacheManagerTest, ShouldAlwaysLoadWhenFeatureDisabled) {
-  // Override the feature to disabled.
-  base::test::ScopedFeatureList disabled_feature;
-  disabled_feature.InitAndDisableFeature(features::kAdblockDATCache);
+class AdBlockDATCacheManagerDisabledTest : public testing::Test {
+ public:
+  AdBlockDATCacheManagerDisabledTest() {
+    feature_list_.InitAndDisableFeature(features::kAdblockDATCache);
+  }
 
+  void SetUp() override {
+    ASSERT_TRUE(profile_dir_.CreateUniqueTempDir());
+    prefs_.registry()->RegisterStringPref(prefs::kAdBlockDefaultCacheHash, "");
+    prefs_.registry()->RegisterStringPref(prefs::kAdBlockAdditionalCacheHash,
+                                          "");
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+  base::test::TaskEnvironment task_environment_;
+  base::ScopedTempDir profile_dir_;
+  TestingPrefServiceSimple prefs_;
+  AdBlockFiltersProviderManager manager_;
+};
+
+TEST_F(AdBlockDATCacheManagerDisabledTest,
+       ShouldAlwaysLoadWhenFeatureDisabled) {
   TestFiltersProvider provider("||example.com^", true, 0);
   provider.RegisterAsSourceProvider(&manager_);
 
