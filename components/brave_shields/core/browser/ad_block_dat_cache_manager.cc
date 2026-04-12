@@ -60,8 +60,8 @@ AdBlockDATCacheManager::AdBlockDATCacheManager(
     : local_state_(local_state),
       provider_manager_(provider_manager),
       cache_dir_(profile_dir.AppendASCII(kAdblockCacheDir)) {
-    CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
-  }
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
+}
 
 AdBlockDATCacheManager::~AdBlockDATCacheManager() = default;
 
@@ -117,8 +117,7 @@ void AdBlockDATCacheManager::WriteDATFile(
               return false;
             }
             return base::ImportantFileWriter::WriteFileAtomically(
-                cache_path,
-                base::as_string_view(dat));
+                cache_path, base::as_string_view(dat));
           },
           std::move(dat),
           cache_dir_.AppendASCII(is_default_engine ? kAdBlockEngine0DATCache
