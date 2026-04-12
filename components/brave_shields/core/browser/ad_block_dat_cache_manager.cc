@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -19,6 +20,7 @@
 #include "base/files/important_file_writer.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/task/thread_pool.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider_manager.h"
@@ -57,7 +59,9 @@ AdBlockDATCacheManager::AdBlockDATCacheManager(
     const base::FilePath& profile_dir)
     : local_state_(local_state),
       provider_manager_(provider_manager),
-      cache_dir_(profile_dir.AppendASCII(kAdblockCacheDir)) {}
+      cache_dir_(profile_dir.AppendASCII(kAdblockCacheDir)) {
+    CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
+  }
 
 AdBlockDATCacheManager::~AdBlockDATCacheManager() = default;
 
@@ -114,8 +118,7 @@ void AdBlockDATCacheManager::WriteDATFile(
             }
             return base::ImportantFileWriter::WriteFileAtomically(
                 cache_path,
-                std::string_view(reinterpret_cast<const char*>(dat.data()),
-                                 dat.size()));
+                base::as_string_view(dat));
           },
           std::move(dat),
           cache_dir_.AppendASCII(is_default_engine ? kAdBlockEngine0DATCache
