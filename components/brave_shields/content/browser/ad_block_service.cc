@@ -273,42 +273,23 @@ void AdBlockService::OnResourcesLoaded(
       NotifyOnDATLoaded(is_default_engine, false);
     }
   } else if (base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
-    // Load the filter set on the engine's task runner, then serialize and
-    // write the DAT cache on a thread pool to avoid blocking the engine.
+    // Load the filter set and serialize the engine on the task runner,
+    // then write the DAT cache to disk on a thread pool.
     task_runner_->PostTaskAndReplyWithResult(
         FROM_HERE,
         base::BindOnce(
-            [](AdBlockEngineWrapper* engine_wrapper, bool is_default_engine,
-               std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set,
-               AdblockResourceStorageBox storage) -> DATFileDataBuffer {
-              if (!engine_wrapper->Load(is_default_engine,
-                                        std::move(filter_set),
-                                        std::move(storage))) {
+            [](AdBlockEngineWrapper* wrapper, bool is_default,
+               std::unique_ptr<rust::Box<adblock::FilterSet>> fs,
+               AdblockResourceStorageBox s) -> DATFileDataBuffer {
+              if (!wrapper->Load(is_default, std::move(fs), std::move(s))) {
                 return {};
               }
-              return engine_wrapper->Serialize(is_default_engine);
+              return wrapper->Serialize(is_default);
             },
             base::Unretained(engine_wrapper_.get()), is_default_engine,
             std::move(filter_set), std::move(storage)),
-        base::BindOnce(
-            [](base::WeakPtr<AdBlockService> service,
-               AdBlockDATCacheManager* cache_manager, bool is_default_engine,
-               DATFileDataBuffer serialized_dat) {
-              if (!service) {
-                return;
-              }
-              if (serialized_dat.empty()) {
-                service->OnDatCached(is_default_engine, false);
-                return;
-              }
-              cache_manager->WriteDATFile(
-                  is_default_engine, std::move(serialized_dat),
-                  base::BindOnce(&AdBlockService::OnDatCached, service,
-                                 is_default_engine));
-            },
-            weak_factory_.GetWeakPtr(), dat_cache_manager_.get(),
-            is_default_engine));
-    // Block DAT loading if a FilterList has been loaded already
+        base::BindOnce(&AdBlockService::OnEngineLoadedAndSerialized,
+                       weak_factory_.GetWeakPtr(), is_default_engine));
     dat_cache_manager_->set_allow_dat_loading(false);
   } else {
     task_runner_->PostTaskAndReplyWithResult(
@@ -330,6 +311,20 @@ void AdBlockService::NotifyOnDATLoaded(bool is_default_engine, bool success) {
   for (auto& observer : observers_) {
     observer.OnDATFileLoaded(is_default_engine, success);
   }
+}
+
+void AdBlockService::OnEngineLoadedAndSerialized(
+    bool is_default_engine,
+    DATFileDataBuffer serialized_dat) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (serialized_dat.empty()) {
+    OnDatCached(is_default_engine, false);
+    return;
+  }
+  dat_cache_manager_->WriteDATFile(
+      is_default_engine, std::move(serialized_dat),
+      base::BindOnce(&AdBlockService::OnDatCached, weak_factory_.GetWeakPtr(),
+                     is_default_engine));
 }
 
 void AdBlockService::OnDatCached(bool is_default_engine, bool success) {

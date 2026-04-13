@@ -200,6 +200,8 @@ class AdBlockService {
       AdblockResourceStorageBox storage);
 
   void NotifyOnDATLoaded(bool is_default_engine, bool success);
+  void OnEngineLoadedAndSerialized(bool is_default_engine,
+                                   DATFileDataBuffer serialized_dat);
   void OnDatCached(bool is_default_engine, bool success);
   void OnReadCachedDATFiles(std::optional<DATFileDataBuffer> default_dat,
                             std::optional<DATFileDataBuffer> additional_dat);
