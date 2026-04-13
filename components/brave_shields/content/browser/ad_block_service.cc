@@ -320,6 +320,7 @@ void AdBlockService::OnResourcesLoaded(
                        weak_factory_.GetWeakPtr(), is_default_engine,
                        std::move(cache_key)));
     if (should_cache) {
+      // We've loaded the filter set so block any further dat cache loading
       dat_cache_manager_->set_allow_dat_loading(false);
     }
   }
