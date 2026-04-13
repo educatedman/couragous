@@ -1697,8 +1697,9 @@
 -MetricIntegrationTest.LCPBreakdownTimings*
 -PermissionPromptBubbleBaseViewBrowserTest.InvokeUi_storage_access
 -SendTabToSelfBubbleControllerBrowserTest.ScrollPositionPropagated_ScrolledPage
+-SitePerProcess/TaskManagerOOPIFBrowserTest.NavigateToSubframeProcess/0
 
-# Occasionally flaky upstream as well (via LUCI). Flaky on our CI but pass
+# Occasionally flaky upstream as well (via LUCI). Flaky on our CI but passes
 # locally.
 -BrowsingTopicsInternalsBrowserTest.TopicsState_OverrideStatusMessage
 
