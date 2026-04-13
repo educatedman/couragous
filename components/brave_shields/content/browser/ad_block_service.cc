@@ -131,8 +131,8 @@ void AdBlockService::SourceProviderObserver::OnResourcesLoaded(
     AdblockResourceStorageBox storage) {
   on_resources_loaded_.Run(
       engine_is_default_, std::exchange(cache_key_, std::string()),
-      std::exchange(dat_, std::nullopt),
-      std::exchange(filter_set_, nullptr), std::move(storage));
+      std::exchange(dat_, std::nullopt), std::exchange(filter_set_, nullptr),
+      std::move(storage));
 }
 
 AdBlockComponentServiceManager* AdBlockService::component_service_manager() {

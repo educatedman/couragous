@@ -85,8 +85,7 @@ class AdBlockService {
         std::unique_ptr<rust::Box<adblock::FilterSet>>,
         AdblockResourceStorageBox)>;
     using ShouldLoadFilterSetCallback = base::RepeatingCallback<bool()>;
-    using ComputeCacheKeyCallback =
-        base::RepeatingCallback<std::string()>;
+    using ComputeCacheKeyCallback = base::RepeatingCallback<std::string()>;
 
     SourceProviderObserver(
         OnResourcesLoadedCallback on_resources_loaded,
@@ -207,10 +206,9 @@ class AdBlockService {
       AdblockResourceStorageBox storage);
 
   void NotifyOnDATLoaded(bool is_default_engine, bool success);
-  void OnEngineLoaded(
-      bool is_default_engine,
-      std::string cache_key,
-      std::pair<bool, std::optional<DATFileDataBuffer>> result);
+  void OnEngineLoaded(bool is_default_engine,
+                      std::string cache_key,
+                      std::pair<bool, std::optional<DATFileDataBuffer>> result);
   void OnDATFileWritten(bool is_default_engine,
                         std::string cache_key,
                         bool success);
