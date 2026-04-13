@@ -81,7 +81,7 @@ export class BraveAccountErrorDialogElement extends CrLitElement {
     }
   }
 
-  protected get alertMessage(): string {
+  protected alertMessage(): string {
     switch (this.error.flow) {
       case 'login':
         return getErrorMessage(LOGIN_ERROR_STRINGS, this.error.details)
