@@ -12,7 +12,7 @@ import { BraveAccountErrorDialogElement } from './brave_account_error_dialog.js'
 export function getHtml(this: BraveAccountErrorDialogElement) {
   return html`<!--_html_template_start_-->
     <brave-account-dialog
-      alert-message=${this.alertMessage}
+      alert-message=${this.alertMessage()}
       dialog-description="$i18n{BRAVE_ACCOUNT_ERROR_DIALOG_DESCRIPTION}"
       dialog-title="$i18n{BRAVE_ACCOUNT_ERROR_DIALOG_TITLE}"
     >

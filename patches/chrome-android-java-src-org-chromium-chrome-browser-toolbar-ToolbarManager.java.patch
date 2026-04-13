@@ -1,8 +1,8 @@
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
-index 2a89a3c18d102d4e6474c0236eadd9aa67b3c839..ce3e8e08443349284dbc5620bcaf70d05b6d22ac 100644
+index dff9538a0184812c5fdbba4efaad58d924ee136d..9571447a37267b4cb877074a18ba2584d7e0a94f 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
-@@ -1860,7 +1860,7 @@ public class ToolbarManager
+@@ -1872,7 +1872,7 @@ public class ToolbarManager
          return mOmniboxFocusStateSupplier.get()
                  || (mToolbarPositionController != null
                          && mToolbarPositionController.doesPrefMismatchPosition())

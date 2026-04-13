@@ -2086,13 +2086,6 @@
 -PrivacySandboxAttestationsBrowserTestBase.PreinstalledAttestationListPresent
 -PrivacySandboxSettingsAttestPrivateAggregationInProtectedAudienceBrowserTest.*
 
-# This test fails because we disable
-# content_settings::features::kTrackingProtection3pcd
--All/ExperimentManagerImplSyntheticTrialTest.RegistersSyntheticTrial/*
--TrackingProtectionBubbleViewBrowserTest.ToggleCreatesTrackingProtectionException
--TrackingProtectionBubbleViewBrowserTest.TrackingProtectionsButtonUpdatesTrackingProtectionException
--TrackingProtectionReminderDesktopUiController*
-
 # These tests fail because we disable features::kDestroyProfileOnBrowserClose
 -DestroyProfileOnBrowserClose/ProfileHelperTestWithDestroyProfile.*
 -DestroyProfileOnBrowserClose/ProfileManagerBrowserTest.*
@@ -2322,13 +2315,6 @@
 -ProfileMenuClickTest_SigninDisallowed_UnoEnabled.*
 -ProfileMenuClickTest_SingleProfileWithCustomName_UnoDisabled.*
 -ProfileMenuClickTest_SingleProfileWithCustomName_UnoEnabled.*
-
-# This test fails because we disable kTpcdMetadataGrants
--All/ManagerPrefsBrowserTest.NoSpecificBlockedCookieSpecs*
--All/ManagerPrefsBrowserTest.RelevantUserCookieSpecsPrecede/*
--GetAffectedUrlsForThirdPartyCookieMetadataTest.*
--ManagerBrowserTest.TpcdDtGracePeriodEnforced_InValidDtToken
--PrivacySandboxInternalsMojoTest.GetTpcdMetadataGrants
 
 # These tests fail because we override prefs::kSearchSuggestEnabled to false.
 -All/OmniboxSearchAggregatorHTTPErrorTest.HTTPErrorResponse/*

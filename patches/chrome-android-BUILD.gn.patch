@@ -1,5 +1,5 @@
 diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
-index 0d659a9b28dfffe047878f99d3c6f01afc342c9c..028af9b04edc8a6d2f8b8f2dd4bcb859fb3d2b08 100644
+index 71de9655809ca70960a65dd0bc8aa8f7c52a77f8..07c70e1ec1542b37457214f81e4b32bb6c55f23f 100644
 --- a/chrome/android/BUILD.gn
 +++ b/chrome/android/BUILD.gn
 @@ -164,6 +164,7 @@ if (_is_default_toolchain) {
@@ -65,8 +65,8 @@ index 0d659a9b28dfffe047878f99d3c6f01afc342c9c..028af9b04edc8a6d2f8b8f2dd4bcb859
 +    sources += brave_java_base_module_sources deps += brave_java_base_module_deps
  
      # More deps for DFMs.
-     if (dfmify_dev_ui) {
-@@ -3153,6 +3161,7 @@ if (_is_default_toolchain) {
+     if (enable_chrome_android_internal) {
+@@ -3106,6 +3114,7 @@ if (_is_default_toolchain) {
        "java/src/org/chromium/chrome/browser/webapps/WebApkUpdateManager.java",
        "java/src/org/chromium/chrome/browser/webapps/WebappRegistry.java",
      ]

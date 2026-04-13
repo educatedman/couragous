@@ -1,16 +1,16 @@
 diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
-index fed42489da245b1285e06f1c9b96ac5d1d9aef54..5f8b42afb572a903c08b144dc5d0de0bd7c223bd 100644
+index 0936b2d9b53a874731bb97bc7b5e4396cc3624ee..7f2ec274ca77f6d44e44cfb6a7de292105f0623d 100644
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
-@@ -824,6 +824,7 @@ static_library("ui") {
-     # translate's impl no longer includes headers from //chrome/browser/ui.
-     "//chrome/browser/translate:impl",
+@@ -843,6 +843,7 @@ static_library("ui") {
+     # browser_window_interface.h, and tab_strip_model.h.
+     "//chrome/browser/vr:impl",
    ]
 +  import("//brave/browser/sources.gni") import("//brave/components/brave_wallet/sources.gni") public_deps += [ "//brave/browser/ui" ] deps += brave_chrome_browser_ui_allow_circular_includes_from + brave_chrome_browser_ui_deps allow_circular_includes_from += brave_chrome_browser_ui_allow_circular_includes_from
  
    if (enable_vr && is_win) {
      deps += [ "//chrome/browser/vr:vr_base" ]
-@@ -3495,7 +3496,10 @@ static_library("ui") {
+@@ -3417,7 +3418,10 @@ static_library("ui") {
          "//chrome/updater/app/server/win:updater_legacy_idl",
        ]
      } else {
@@ -22,7 +22,7 @@ index fed42489da245b1285e06f1c9b96ac5d1d9aef54..5f8b42afb572a903c08b144dc5d0de0b
      }
    }
  
-@@ -5618,6 +5622,7 @@ group("ui_public_dependencies") {
+@@ -5538,6 +5542,7 @@ group("ui_public_dependencies") {
      "//components/enterprise/buildflags",
      "//components/paint_preview/buildflags",
      "//components/safe_browsing:buildflags",
@@ -30,7 +30,7 @@ index fed42489da245b1285e06f1c9b96ac5d1d9aef54..5f8b42afb572a903c08b144dc5d0de0b
      "//components/segmentation_platform/public",
      "//components/sync",
      "//components/sync_user_events",
-@@ -5630,6 +5635,7 @@ group("ui_public_dependencies") {
+@@ -5550,6 +5555,7 @@ group("ui_public_dependencies") {
    if (enable_extensions_core) {
      public_deps += [ "//extensions/browser" ]
    }
@@ -38,7 +38,7 @@ index fed42489da245b1285e06f1c9b96ac5d1d9aef54..5f8b42afb572a903c08b144dc5d0de0b
    if (!is_android) {
      public_deps += [
        "//build:branding_buildflags",
-@@ -5768,6 +5774,7 @@ source_set("browser_navigator_params_headers") {
+@@ -5688,6 +5694,7 @@ source_set("browser_navigator_params_headers") {
      "//url",
    ]
    deps = []

@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index ee6ff0cb455bf79c08a9575b6e217d2552cce2d3..3d8e58a5596d18ae5d5075c75391c735d4d09e1d 100644
+index 5099e0a92853feba1689cd0bb47f9176717feb99..ec37a3f9c8990cc6d1744f14e5f4a427a7c1cb89 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2360,6 +2360,7 @@ static_library("browser") {
+@@ -2167,6 +2167,7 @@ static_library("browser") {
    } else {
      sources += [ "net/net_error_diagnostics_dialog_stub.cc" ]
    }
@@ -10,7 +10,7 @@ index ee6ff0cb455bf79c08a9575b6e217d2552cce2d3..3d8e58a5596d18ae5d5075c75391c735
  
    if (is_android) {
      deps += [
-@@ -7753,6 +7754,7 @@ group("browser_public_dependencies") {
+@@ -6752,6 +6753,7 @@ group("browser_public_dependencies") {
        "//components/offline_pages/core/background:background_offliner",
      ]
    }
