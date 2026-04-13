@@ -2799,7 +2799,7 @@
 -All/CookiesApiTest.Cookies/*
 
 # Temporarily commented out while we add support for features::kWebUILocationBar
-# and related features
+# and related features (see https://github.com/brave/brave-browser/issues/54461)
 -WebUILocationBarBrowserTest.*
 -WebUIPinnedToolbarActionsBrowserTest.InvokeActions
 -WebUIPinnedToolbarActionsBrowserTest.PinAllTogether
