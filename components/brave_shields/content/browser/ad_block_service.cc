@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/debug/leak_annotations.h"
 #include "base/feature_list.h"
@@ -283,6 +284,7 @@ void AdBlockService::OnResourcesLoaded(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   if (dat.has_value()) {
+    CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
     if (dat_cache_manager_->allow_dat_loading()) {
       task_runner_->PostTaskAndReplyWithResult(
           FROM_HERE,
