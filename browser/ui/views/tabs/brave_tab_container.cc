@@ -98,11 +98,17 @@ BraveTabContainer::BraveTabContainer(
     return;
   }
 
+  auto* prefs = browser->GetProfile()->GetOriginalProfile()->GetPrefs();
+  show_horizontal_tab_scroll_buttons_.Init(
+      brave_tabs::kShowHorizontalTabScrollButtons, prefs,
+      base::BindRepeating(
+          &BraveTabContainer::OnHorizontalTabScrollButtonsPrefChanged,
+          base::Unretained(this)));
+
   if (!tabs::utils::SupportsBraveVerticalTabs(browser)) {
     return;
   }
 
-  auto* prefs = browser->GetProfile()->GetOriginalProfile()->GetPrefs();
   show_vertical_tabs_.Init(
       brave_tabs::kVerticalTabsEnabled, prefs,
       base::BindRepeating(&BraveTabContainer::UpdateLayoutOrientation,
@@ -1391,7 +1397,8 @@ int BraveTabContainer::GetPinnedTabsAreaBoundary() const {
 }
 
 void BraveTabContainer::SetScrollOffset(int offset) {
-  if (!GetScrollDirection()) {
+  const auto scroll_direction = GetScrollDirection();
+  if (!scroll_direction) {
     return;
   }
 
@@ -1405,6 +1412,16 @@ void BraveTabContainer::SetScrollOffset(int offset) {
   last_layout_size_ = std::nullopt;
   CompleteAnimationAndLayout();
   UpdateScrollBarState();
+
+  if (scroll_direction == views::LayoutOrientation::kHorizontal) {
+    horizontal_scroll_offset_changed_callbacks_.Notify();
+  }
+}
+
+base::CallbackListSubscription
+BraveTabContainer::RegisterHorizontalScrollOffsetChangedCallback(
+    base::RepeatingClosure callback) {
+  return horizontal_scroll_offset_changed_callbacks_.Add(std::move(callback));
 }
 
 std::pair<TabSlotView*, TabSlotView*>
@@ -1751,6 +1768,68 @@ bool BraveTabContainer::IsPinned(const Tab* tab) const {
   const auto pinned_tab_count = layout_helper_->GetPinnedTabCount();
   auto tab_index = tabs_view_model_.GetIndexOfView(tab);
   return tab_index && *tab_index < pinned_tab_count;
+}
+
+void BraveTabContainer::OnHorizontalTabScrollButtonsPrefChanged() {
+  PreferredSizeChanged();
+  InvalidateLayout();
+  if (views::View* p = parent()) {
+    p->InvalidateLayout();
+  }
+}
+
+bool BraveTabContainer::IsHorizontalUnpinnedScrollingActive() const {
+  // Scrollable strip behavior comes from kBraveScrollableTabStrip alone; this
+  // pref only gates the scroll *buttons* in BraveHorizontalTabStripRegionView.
+  if (!base::FeatureList::IsEnabled(tabs::kBraveScrollableTabStrip)) {
+    return false;
+  }
+  if (!show_horizontal_tab_scroll_buttons_.GetValue()) {
+    return false;
+  }
+  auto* browser = tab_slot_controller_->GetBrowserWindowInterface();
+  if (!browser || tabs::utils::ShouldShowBraveVerticalTabs(browser)) {
+    return false;
+  }
+  const auto direction = GetScrollDirection();
+  if (direction != views::LayoutOrientation::kHorizontal) {
+    return false;
+  }
+  return GetMaxScrollOffset() > 0;
+}
+
+bool BraveTabContainer::CanScrollUnpinnedTabsStart() const {
+  return GetScrollDirection() == views::LayoutOrientation::kHorizontal &&
+         scroll_offset_ > 0;
+}
+
+bool BraveTabContainer::CanScrollUnpinnedTabsEnd() const {
+  return GetScrollDirection() == views::LayoutOrientation::kHorizontal &&
+         scroll_offset_ < GetMaxScrollOffset();
+}
+
+void BraveTabContainer::ScrollUnpinnedTabsBy(int offset) {
+  if (offset == 0) {
+    return;
+  }
+  if (GetScrollDirection() != views::LayoutOrientation::kHorizontal) {
+    return;
+  }
+  if (!IsHorizontalUnpinnedScrollingActive()) {
+    return;
+  }
+  HandleScroll(offset);
+}
+
+int BraveTabContainer::GetHorizontalTabScrollStep() const {
+  if (GetScrollDirection() != views::LayoutOrientation::kHorizontal) {
+    return 64;
+  }
+  const int viewport = GetUnpinnedTabsViewportSize();
+  if (viewport > 0) {
+    return std::max(64, viewport / 3);
+  }
+  return std::max(64, tab_style_->GetStandardWidth(false));
 }
 
 BEGIN_METADATA(BraveTabContainer)

@@ -120,6 +120,10 @@ export class SettingsBraveAppearanceTabsElement extends SettingsBraveAppearanceT
     return loadTimeData.getBoolean('isTreeTabsFlagEnabled');
   }
 
+  private isBraveScrollableTabStripEnabled() {
+    return loadTimeData.getBoolean('isBraveScrollableTabStripEnabled');
+  }
+
   private isHideVerticalTabCompletelyFlagEnabled() {
     return loadTimeData.getBoolean('isHideVerticalTabCompletelyFlagEnabled');
   }

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/gtest_prod_util.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
@@ -44,6 +45,25 @@ class BraveTabContainer : public TabContainerImpl,
 
   // Returns the ScrollBarMode for the scroll view used in vertical tab strip.
   views::ScrollView::ScrollBarMode GetScrollBarMode() const;
+
+  // True when the horizontal scroll buttons should be visible: profile pref on,
+  // tabs::kBraveScrollableTabStrip enabled, horizontal (non-vertical) strip, and
+  // unpinned overflow. The pref affects button visibility only, not whether the
+  // strip scrolls (that is controlled by the feature flag alone).
+  bool IsHorizontalUnpinnedScrollingActive() const;
+
+  bool CanScrollUnpinnedTabsStart() const;
+  bool CanScrollUnpinnedTabsEnd() const;
+  void ScrollUnpinnedTabsBy(int offset);
+  int GetHorizontalTabScrollStep() const;
+
+  // Notifies when horizontal unpinned scroll offset changes (wheel, scrollbar,
+  // button scroll, etc.). Used by BraveHorizontalTabStripRegionView to refresh
+  // scroll button enabled state. Destroy the returned subscription to
+  // unregister.
+  [[nodiscard]] base::CallbackListSubscription
+  RegisterHorizontalScrollOffsetChangedCallback(
+      base::RepeatingClosure callback);
 
   // TabContainerImpl:
   gfx::Size CalculatePreferredSize(
@@ -124,6 +144,8 @@ class BraveTabContainer : public TabContainerImpl,
                            ScrollOffsetClampedWhenTabRemoved);
   FRIEND_TEST_ALL_PREFIXES(HorizontalScrollableTabStripBrowserTest,
                            MaxScrollOffsetZeroWithPinnedAndUnpinnedTab);
+  FRIEND_TEST_ALL_PREFIXES(HorizontalScrollableTabStripBrowserTest,
+                           HorizontalScrollButtonsVisibleWhenPrefOnAndOverflow);
 
   class DropArrow {
    public:
@@ -265,6 +287,8 @@ class BraveTabContainer : public TabContainerImpl,
   // Called when the tree tabs enabled state changes.
   void OnTreeTabsEnabledChanged();
 
+  void OnHorizontalTabScrollButtonsPrefChanged();
+
   base::flat_set<Tab*> closing_tabs_;
 
   raw_ptr<TabDragContext> drag_context_;
@@ -283,6 +307,7 @@ class BraveTabContainer : public TabContainerImpl,
   BooleanPrefMember vertical_tabs_collapsed_;
   BooleanPrefMember tree_tabs_enabled_;
   BooleanPrefMember should_show_scroll_bar_;
+  BooleanPrefMember show_horizontal_tab_scroll_buttons_;
 
   bool layout_locked_ = false;
 
@@ -293,6 +318,8 @@ class BraveTabContainer : public TabContainerImpl,
   // y-axis offset. For horizontal tabs, this is the x-axis offset.
   // Do not manipulate this value directly. Use SetScrollOffset() instead.
   int scroll_offset_ = 0;
+
+  base::RepeatingClosureList horizontal_scroll_offset_changed_callbacks_;
 
   // Separator view between pinned and unpinned tabs
   raw_ptr<views::View> separator_ = nullptr;

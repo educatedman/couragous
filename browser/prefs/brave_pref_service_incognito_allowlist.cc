@@ -46,6 +46,7 @@ base::span<const base::cstring_view> GetBravePersistentPrefNames() {
       brave_tabs::kVerticalTabsShowTitleOnWindow,
       brave_tabs::kVerticalTabsOnRight,
       brave_tabs::kVerticalTabsShowScrollbar,
+      brave_tabs::kShowHorizontalTabScrollButtons,
       brave_tabs::kSharedPinnedTab,
       brave_tabs::kTreeTabsEnabled,
       brave_tabs::kAlwaysHideTabCloseButton,

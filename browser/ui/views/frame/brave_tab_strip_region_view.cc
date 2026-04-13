@@ -1,22 +1,31 @@
 /* Copyright (c) 2024 The Brave Authors. All rights reserved.
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
- * You can obtain one at https://mozilla.org/MPL/2.0/. */
+ * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "brave/browser/ui/views/frame/brave_tab_strip_region_view.h"
 
-#include <utility>
+#include <algorithm>
 
+#include "base/functional/bind.h"
+#include "brave/browser/ui/views/tabs/brave_tab_container.h"
+#include "brave/browser/ui/views/tabs/brave_tab_strip.h"
 #include "brave/browser/ui/views/tabs/vertical_tab_utils.h"
 #include "brave/components/vector_icons/vector_icons.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tab_search_feature.h"
 #include "chrome/browser/ui/tabs/features.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
-#include "chrome/browser/ui/views/tabs/tab_strip_controller.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/vector_icons/vector_icons.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/views/layout/flex_layout_types.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
@@ -35,8 +44,156 @@ ui::DropTargetEvent ConvertRootLocation(views::View* view,
 
 }  // namespace
 
-BraveHorizontalTabStripRegionView::~BraveHorizontalTabStripRegionView() =
-    default;
+BraveHorizontalTabStripRegionView::~BraveHorizontalTabStripRegionView() {
+  StopObservingTabStripModel();
+}
+
+void BraveHorizontalTabStripRegionView::CreateScrollButtonsIfNeeded() {
+  if (tab_scroll_previous_button_) {
+    return;
+  }
+  auto* browser_win = tab_strip_->GetBrowserWindowInterface();
+  if (!browser_win) {
+    return;
+  }
+
+  const std::optional<size_t> strip_idx = GetIndexOf(tab_strip_);
+  if (!strip_idx.has_value()) {
+    return;
+  }
+
+  // Child order for FlexLayout: leading scroll, tab strip, trailing scroll,
+  // then (via base layout) new tab button after the strip cluster.
+  tab_scroll_previous_button_ = AddChildViewAt(
+      std::make_unique<TabStripControlButton>(
+          browser_win,
+          base::BindRepeating(
+              &BraveHorizontalTabStripRegionView::OnScrollPreviousPressed,
+              base::Unretained(this)),
+          vector_icons::kBackArrowIcon, Edge::kNone, Edge::kNone),
+      strip_idx.value());
+  tab_scroll_next_button_ = AddChildViewAt(
+      std::make_unique<TabStripControlButton>(
+          browser_win,
+          base::BindRepeating(
+              &BraveHorizontalTabStripRegionView::OnScrollNextPressed,
+              base::Unretained(this)),
+          vector_icons::kForwardArrowIcon, Edge::kNone, Edge::kNone),
+      strip_idx.value() + 2);
+
+  tab_scroll_previous_button_->SetProperty(views::kCrossAxisAlignmentKey,
+                                           views::LayoutAlignment::kCenter);
+  tab_scroll_next_button_->SetProperty(views::kCrossAxisAlignmentKey,
+                                       views::LayoutAlignment::kCenter);
+  tab_scroll_previous_button_->SetProperty(
+      views::kFlexBehaviorKey,
+      views::FlexSpecification(views::MinimumFlexSizeRule::kPreferred,
+                               views::MaximumFlexSizeRule::kPreferred));
+  tab_scroll_next_button_->SetProperty(
+      views::kFlexBehaviorKey,
+      views::FlexSpecification(views::MinimumFlexSizeRule::kPreferred,
+                               views::MaximumFlexSizeRule::kPreferred));
+
+  tab_scroll_previous_button_->SetTooltipText(
+      l10n_util::GetStringUTF16(IDS_TOOLTIP_TAB_SCROLL_LEADING));
+  tab_scroll_next_button_->SetTooltipText(
+      l10n_util::GetStringUTF16(IDS_TOOLTIP_TAB_SCROLL_TRAILING));
+  tab_scroll_previous_button_->GetViewAccessibility().SetName(
+      l10n_util::GetStringUTF16(IDS_ACCNAME_TAB_SCROLL_LEADING));
+  tab_scroll_next_button_->GetViewAccessibility().SetName(
+      l10n_util::GetStringUTF16(IDS_ACCNAME_TAB_SCROLL_TRAILING));
+
+  tab_scroll_previous_button_->SetVisible(false);
+  tab_scroll_next_button_->SetVisible(false);
+}
+
+void BraveHorizontalTabStripRegionView::StartObservingTabStripModel() {
+  if (observed_tab_strip_model_) {
+    return;
+  }
+  auto* browser_win = tab_strip_->GetBrowserWindowInterface();
+  if (!browser_win) {
+    return;
+  }
+  if (TabStripModel* model = browser_win->GetTabStripModel()) {
+    model->AddObserver(this);
+    observed_tab_strip_model_ = model;
+  }
+}
+
+void BraveHorizontalTabStripRegionView::StopObservingTabStripModel() {
+  if (observed_tab_strip_model_) {
+    observed_tab_strip_model_->RemoveObserver(this);
+    observed_tab_strip_model_ = nullptr;
+  }
+}
+
+void BraveHorizontalTabStripRegionView::UpdateScrollButtonsVisibility() {
+  if (!tab_scroll_previous_button_ || !tab_scroll_next_button_) {
+    return;
+  }
+  auto* strip = views::AsViewClass<BraveTabStrip>(tab_strip_);
+  BraveTabContainer* container =
+      strip ? strip->GetBraveTabContainer() : nullptr;
+  const bool show =
+      container && container->IsHorizontalUnpinnedScrollingActive();
+  tab_scroll_previous_button_->SetVisible(show);
+  tab_scroll_next_button_->SetVisible(show);
+  if (show) {
+    tab_scroll_previous_button_->SetEnabled(
+        container->CanScrollUnpinnedTabsStart());
+    tab_scroll_next_button_->SetEnabled(container->CanScrollUnpinnedTabsEnd());
+  }
+}
+
+void BraveHorizontalTabStripRegionView::OnScrollPreviousPressed() {
+  auto* strip = views::AsViewClass<BraveTabStrip>(tab_strip_);
+  BraveTabContainer* container =
+      strip ? strip->GetBraveTabContainer() : nullptr;
+  if (!container) {
+    return;
+  }
+  container->ScrollUnpinnedTabsBy(container->GetHorizontalTabScrollStep());
+  UpdateScrollButtonsVisibility();
+}
+
+void BraveHorizontalTabStripRegionView::OnScrollNextPressed() {
+  auto* strip = views::AsViewClass<BraveTabStrip>(tab_strip_);
+  BraveTabContainer* container =
+      strip ? strip->GetBraveTabContainer() : nullptr;
+  if (!container) {
+    return;
+  }
+  container->ScrollUnpinnedTabsBy(-container->GetHorizontalTabScrollStep());
+  UpdateScrollButtonsVisibility();
+}
+
+void BraveHorizontalTabStripRegionView::OnTabStripModelChanged(
+    TabStripModel* tab_strip_model,
+    const TabStripModelChange& change,
+    const TabStripSelectionChange& selection) {
+  UpdateScrollButtonsVisibility();
+}
+
+void BraveHorizontalTabStripRegionView::OnTabStripModelDestroyed(
+    TabStripModel* tab_strip_model) {
+  DCHECK_EQ(tab_strip_model, observed_tab_strip_model_);
+  observed_tab_strip_model_ = nullptr;
+}
+
+views::View::Views BraveHorizontalTabStripRegionView::GetChildrenInZOrder() {
+  views::View::Views order =
+      HorizontalTabStripRegionView::GetChildrenInZOrder();
+  if (!tab_scroll_previous_button_ || !tab_scroll_next_button_) {
+    return order;
+  }
+
+  for (auto& scroll_button :
+       {tab_scroll_previous_button_, tab_scroll_next_button_}) {
+    order.push_back(scroll_button.get());
+  }
+  return order;
+}
 
 void BraveHorizontalTabStripRegionView::Layout(PassKey) {
   auto* widget = GetWidget();
@@ -48,14 +205,25 @@ void BraveHorizontalTabStripRegionView::Layout(PassKey) {
 
   if (!tabs::utils::ShouldShowBraveVerticalTabs(
           tab_strip_->GetBrowserWindowInterface())) {
+    // FlexLayout skips non-visible children; scroll buttons must be visible
+    // before flex runs or they get no bounds and their right margin does not
+    // reserve space before the next flex child (e.g. combo / grab handle).
+    UpdateScrollButtonsVisibility();
     LayoutSuperclass<HorizontalTabStripRegionView>(this);
 
-    // Ensure that the new tab button is positioned after the last tab, with the
-    // correct amount of padding.
-    if (new_tab_button_) {
-      new_tab_button_->SetX(
-          tab_strip_->bounds().right() +
-          GetLayoutConstant(LayoutConstant::kTabStripPadding));
+    // NTB is ignored by flex (`kViewIgnoredByLayoutKey`) and positioned
+    // manually by `HorizontalTabStripRegionView::Layout` relative to the tab
+    // strip edge. When scroll buttons are visible, leave a gap using layout
+    // constants (same family as toolbar spacing). That can overlap the combo's
+    // flex slot; we paint NTB above the combo in GetChildrenInZOrder so it
+    // stays clickable.
+    if (new_tab_button_ && tab_scroll_next_button_ &&
+        tab_scroll_next_button_->GetVisible()) {
+      const gfx::Size button_size = new_tab_button_->GetPreferredSize();
+      const int x = tab_scroll_next_button_->bounds().right() +
+                    GetLayoutConstant(LayoutConstant::kTabStripPadding) +
+                    GetLayoutConstant(LayoutConstant::kToolbarDividerSpacing);
+      new_tab_button_->SetBoundsRect(gfx::Rect(gfx::Point(x, 0), button_size));
     }
     return;
   }
@@ -63,27 +231,25 @@ void BraveHorizontalTabStripRegionView::Layout(PassKey) {
   // in vertical tabs mode, we make tab strip's height is the same with this
   // view's height to avoid extra gaps.
   tab_strip_->SetBoundsRect(gfx::Rect(0, 0, width(), height()));
+  UpdateScrollButtonsVisibility();
 }
 
 void BraveHorizontalTabStripRegionView::UpdateTabStripMargin() {
   HorizontalTabStripRegionView::UpdateTabStripMargin();
 
-  gfx::Insets margins;
-  bool vertical_tabs = tabs::utils::ShouldShowBraveVerticalTabs(
+  const bool vertical_tabs = tabs::utils::ShouldShowBraveVerticalTabs(
       tab_strip_->GetBrowserWindowInterface());
 
-  // In horizontal mode, take the current right margin. It is required so that
-  // the new tab button will not be covered by the frame grab handle.
+  UpdateTrailingScrollButtonMargin(vertical_tabs);
+
+  gfx::Insets margins;
+
   if (!vertical_tabs) {
     if (auto* current = tab_strip_->GetProperty(views::kMarginsKey)) {
       margins.set_right(current->right());
     }
   }
 
-  // Ensure that the correct amount of left margin is applied to the tabstrip.
-  // When we are in a fullscreen/condensed mode, we want the tabstrip to meet
-  // the frame edge so that the leftmost tab can be selected at the edge of the
-  // screen.
   if (tabs::HorizontalTabsUpdateEnabled()) {
     BrowserWindowInterface* browser_window_interface =
         tab_strip_->GetBrowserWindowInterface();
@@ -101,6 +267,44 @@ void BraveHorizontalTabStripRegionView::UpdateTabStripMargin() {
   }
 
   tab_strip_->SetProperty(views::kMarginsKey, margins);
+}
+
+void BraveHorizontalTabStripRegionView::UpdateTrailingScrollButtonMargin(
+    bool vertical_tabs) {
+  if (!tab_scroll_next_button_) {
+    return;
+  }
+
+  if (vertical_tabs) {
+    tab_scroll_next_button_->ClearProperty(views::kMarginsKey);
+    return;
+  }
+
+  auto* strip = views::AsViewClass<BraveTabStrip>(tab_strip_.get());
+  BraveTabContainer* container =
+      strip ? strip->GetBraveTabContainer() : nullptr;
+  const bool scroll_active =
+      container && container->IsHorizontalUnpinnedScrollingActive();
+
+  if (scroll_active) {
+    // Upstream reserves a right margin on the tab strip so the layered NTB can
+    // overlap it.  Move that reserve to the trailing scroll button: the strip
+    // stays flush against the button, and Layout reads this margin to position
+    // the NTB after the gap.
+    int upstream_right = 0;
+    if (auto* current = tab_strip_->GetProperty(views::kMarginsKey)) {
+      upstream_right = current->right();
+    }
+    tab_scroll_next_button_->SetProperty(
+        views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, upstream_right));
+    // Clear the strip's right margin so tabs extend to the trailing button.
+    if (auto* current = tab_strip_->GetProperty(views::kMarginsKey)) {
+      tab_strip_->SetProperty(views::kMarginsKey,
+                              gfx::Insets::TLBR(0, current->left(), 0, 0));
+    }
+  } else {
+    tab_scroll_next_button_->ClearProperty(views::kMarginsKey);
+  }
 }
 
 void BraveHorizontalTabStripRegionView::OnDragEntered(
@@ -150,6 +354,29 @@ void BraveHorizontalTabStripRegionView::Initialize() {
     // tab search container in horizontal tab strip region view.
     tab_search_container_->SetVisible(false);
   }
+
+  CreateScrollButtonsIfNeeded();
+  StartObservingTabStripModel();
+
+  if (auto* strip = views::AsViewClass<BraveTabStrip>(tab_strip_)) {
+    if (BraveTabContainer* container = strip->GetBraveTabContainer()) {
+      horizontal_scroll_offset_changed_subscription_ =
+          container->RegisterHorizontalScrollOffsetChangedCallback(
+              base::BindRepeating(&BraveHorizontalTabStripRegionView::
+                                      UpdateScrollButtonsVisibility,
+                                  base::Unretained(this)));
+    }
+  }
+}
+
+TabStripControlButton*
+BraveHorizontalTabStripRegionView::tab_scroll_previous_for_testing() {
+  return tab_scroll_previous_button_;
+}
+
+TabStripControlButton*
+BraveHorizontalTabStripRegionView::tab_scroll_next_for_testing() {
+  return tab_scroll_next_button_;
 }
 
 BEGIN_METADATA(BraveHorizontalTabStripRegionView)

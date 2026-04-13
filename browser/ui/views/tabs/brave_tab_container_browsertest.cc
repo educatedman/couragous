@@ -6,8 +6,11 @@
 #include "brave/browser/ui/views/tabs/brave_tab_container.h"
 
 #include "base/test/scoped_feature_list.h"
+#include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/views/frame/brave_browser_view.h"
+#include "brave/browser/ui/views/frame/brave_tab_strip_region_view.h"
 #include "brave/browser/ui/views/tabs/brave_tab_strip.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -15,6 +18,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -35,6 +39,12 @@ class HorizontalScrollableTabStripBrowserTest : public InProcessBrowserTest {
   void StopAnimatingAndLayout() {
     browser_view()->horizontal_tab_strip_for_testing()->StopAnimating();
     RunScheduledLayouts();
+  }
+
+  BraveHorizontalTabStripRegionView* tab_strip_region() {
+    views::View* tab_strip = browser_view()->horizontal_tab_strip_for_testing();
+    return views::AsViewClass<BraveHorizontalTabStripRegionView>(
+        tab_strip->parent());
   }
 
  protected:
@@ -154,4 +164,82 @@ IN_PROC_BROWSER_TEST_F(HorizontalScrollableTabStripBrowserTest,
 
   EXPECT_LT(container->scroll_offset_, scroll_before)
       << "Scroll should be clamped after closing a tab";
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalScrollableTabStripBrowserTest,
+                       HorizontalScrollButtonsHiddenWhenPrefOff) {
+  auto* tab_strip = views::AsViewClass<BraveTabStrip>(
+      browser_view()->horizontal_tab_strip_for_testing());
+  BraveTabContainer* container = views::AsViewClass<BraveTabContainer>(
+      tab_strip->GetTabContainerForTesting());
+  ASSERT_TRUE(container);
+
+  browser()->profile()->GetPrefs()->SetBoolean(
+      brave_tabs::kShowHorizontalTabScrollButtons, false);
+
+  while (container->GetMaxScrollOffset() == 0) {
+    AppendTab();
+    StopAnimatingAndLayout();
+  }
+
+  BraveHorizontalTabStripRegionView* region = tab_strip_region();
+  ASSERT_TRUE(region);
+  ASSERT_TRUE(region->tab_scroll_previous_for_testing());
+  EXPECT_FALSE(region->tab_scroll_previous_for_testing()->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalScrollableTabStripBrowserTest,
+                       HorizontalScrollButtonsVisibleWhenPrefOnAndOverflow) {
+  auto* tab_strip = views::AsViewClass<BraveTabStrip>(
+      browser_view()->horizontal_tab_strip_for_testing());
+  BraveTabContainer* container = views::AsViewClass<BraveTabContainer>(
+      tab_strip->GetTabContainerForTesting());
+  ASSERT_TRUE(container);
+
+  browser()->profile()->GetPrefs()->SetBoolean(
+      brave_tabs::kShowHorizontalTabScrollButtons, true);
+
+  while (container->GetMaxScrollOffset() == 0) {
+    AppendTab();
+    StopAnimatingAndLayout();
+  }
+
+  BraveHorizontalTabStripRegionView* region = tab_strip_region();
+  ASSERT_TRUE(region);
+  ASSERT_TRUE(region->tab_scroll_previous_for_testing());
+  EXPECT_TRUE(region->tab_scroll_previous_for_testing()->GetVisible());
+
+  browser()->tab_strip_model()->SelectLastTab();
+  StopAnimatingAndLayout();
+  const int scroll_at_end = container->scroll_offset_;
+  const int step = container->GetHorizontalTabScrollStep();
+  container->ScrollUnpinnedTabsBy(step);
+  StopAnimatingAndLayout();
+  EXPECT_LT(container->scroll_offset_, scroll_at_end);
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalScrollableTabStripBrowserTest,
+                       HorizontalScrollButtonsHiddenWithVerticalTabs) {
+  browser()->profile()->GetPrefs()->SetBoolean(
+      brave_tabs::kShowHorizontalTabScrollButtons, true);
+
+  auto* tab_strip = views::AsViewClass<BraveTabStrip>(
+      browser_view()->horizontal_tab_strip_for_testing());
+  BraveTabContainer* container = views::AsViewClass<BraveTabContainer>(
+      tab_strip->GetTabContainerForTesting());
+  ASSERT_TRUE(container);
+
+  while (container->GetMaxScrollOffset() == 0) {
+    AppendTab();
+    StopAnimatingAndLayout();
+  }
+
+  browser()->profile()->GetPrefs()->SetBoolean(brave_tabs::kVerticalTabsEnabled,
+                                                true);
+  StopAnimatingAndLayout();
+
+  BraveHorizontalTabStripRegionView* region = tab_strip_region();
+  ASSERT_TRUE(region);
+  ASSERT_TRUE(region->tab_scroll_previous_for_testing());
+  EXPECT_FALSE(region->tab_scroll_previous_for_testing()->GetVisible());
 }
