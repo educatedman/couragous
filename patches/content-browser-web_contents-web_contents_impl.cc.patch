@@ -1,8 +1,8 @@
 diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
-index 3e0c8bd308d8a947a2bd295a2d83e385e53853fb..2d1e55c09d516f8a0aa9c9bde1d2a6e4363200ff 100644
+index 5901f6c569f310774e7f45741744eec43f2a3672..c7b3dcea08b3a6b9943e04aa4c9e3d021eb5300e 100644
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
-@@ -5469,6 +5469,7 @@ FrameTree* WebContentsImpl::CreateNewWindow(
+@@ -5458,6 +5458,7 @@ FrameTree* WebContentsImpl::CreateNewWindow(
    // SiteInstance is created in a new BrowsingInstance.
    scoped_refptr<SiteInstance> site_instance;
    if (params.opener_suppressed) {
@@ -10,7 +10,7 @@ index 3e0c8bd308d8a947a2bd295a2d83e385e53853fb..2d1e55c09d516f8a0aa9c9bde1d2a6e4
      if (is_guest) {
        // For guests, noopener windows can be created in a new BrowsingInstance
        // as long as they preserve the guest's StoragePartition.
-@@ -5566,7 +5567,7 @@ FrameTree* WebContentsImpl::CreateNewWindow(
+@@ -5555,7 +5556,7 @@ FrameTree* WebContentsImpl::CreateNewWindow(
  
    // Save the window for later if we're not suppressing the opener (since it
    // will be shown immediately).
