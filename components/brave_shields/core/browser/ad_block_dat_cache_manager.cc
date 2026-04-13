@@ -151,4 +151,14 @@ std::string_view AdBlockDATCacheManager::CacheHashPrefName(
                            : prefs::kAdBlockAdditionalCacheHash;
 }
 
+bool AdBlockDATCacheManager::allow_dat_loading() const {
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
+  return allow_dat_loading_;
+}
+
+void AdBlockDATCacheManager::set_allow_dat_loading(bool allow) {
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
+  allow_dat_loading_ = allow;
+}
+
 }  // namespace brave_shields

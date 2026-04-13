@@ -62,8 +62,8 @@ class AdBlockDATCacheManager {
 
   // Whether DAT loading from cache is still allowed (becomes false after
   // the first filter set load).
-  bool allow_dat_loading() const { return allow_dat_loading_; }
-  void set_allow_dat_loading(bool allow) { allow_dat_loading_ = allow; }
+  bool allow_dat_loading() const;
+  void set_allow_dat_loading(bool allow);
 
  private:
   static std::string_view CacheHashPrefName(bool is_default_engine);
