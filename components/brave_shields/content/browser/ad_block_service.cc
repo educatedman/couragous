@@ -320,7 +320,7 @@ void AdBlockService::OnEngineLoaded(
     std::pair<bool, std::optional<DATFileDataBuffer>> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto [load_success, serialized_dat] = std::move(result);
-  if (serialized_dat.has_value()) {
+  if (serialized_dat.has_value() && !serialized_dat->empty()) {
     dat_cache_manager_->WriteDATFile(
         is_default_engine, std::move(*serialized_dat),
         base::BindOnce(&AdBlockService::OnDATFileWritten,

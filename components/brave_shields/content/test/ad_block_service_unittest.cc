@@ -443,6 +443,47 @@ TEST_F(AdBlockServiceTest, DifferentProviderContentTriggersReload) {
   EXPECT_TRUE(result.matched);
 }
 
+TEST_F(AdBlockServiceTest, EmptyFilterSetDoesNotCrash) {
+  // An empty filter set should load successfully without crashing,
+  // even when DAT caching is enabled. The serialized DAT may be empty
+  // for an engine with no rules.
+  auto service = CreateService();
+
+  bool filter_list_loaded = false;
+  FilterListObserver observer(
+      base::BindLambdaForTesting([&](bool is_default, bool success) {
+        if (is_default) {
+          filter_list_loaded = true;
+        }
+      }));
+  service->AddObserver(&observer);
+
+  auto provider =
+      std::make_unique<TestFiltersProvider>("", /*engine_is_default=*/true);
+  provider->RegisterAsSourceProvider(service.get());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return filter_list_loaded; }))
+      << "Timeout: empty filter set should still complete loading";
+
+  // Should not block anything.
+  auto result = service->GetDefaultEngineForTesting().ShouldStartRequest(
+      GURL("https://example.com/script.js"),
+      blink::mojom::ResourceType::kScript, "test.com", false, false, false);
+  EXPECT_FALSE(result.matched);
+
+  // Check whether a DAT file was written. Even with an empty ruleset,
+  // the engine serializes some data (headers), so the file should exist.
+  // If Serialize returns empty for an empty engine, no file is written.
+  base::FilePath dat_file =
+      profile_dir_.GetPath().AppendASCII("adblock_cache/engine0.dat");
+  if (base::PathExists(dat_file)) {
+    // File was written — verify it's non-empty.
+    std::optional<int64_t> size = base::GetFileSize(dat_file);
+    EXPECT_TRUE(size.has_value());
+    EXPECT_GT(*size, 0);
+  }
+}
+
 TEST_F(AdBlockServiceTest, ProviderWithNulloptCacheKeyTriggersReload) {
   // When a provider's GetCacheKey() returns nullopt (e.g. after invalidation),
   // the filter set should still reload rather than being blocked. This tests
