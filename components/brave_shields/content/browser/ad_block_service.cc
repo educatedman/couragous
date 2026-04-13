@@ -32,6 +32,7 @@
 #include "brave/components/brave_shields/core/browser/ad_block_component_filters_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_component_service_manager.h"
 #include "brave/components/brave_shields/core/browser/ad_block_custom_resource_provider.h"
+#include "brave/components/brave_shields/core/browser/ad_block_dat_cache_manager.h"
 #include "brave/components/brave_shields/core/browser/ad_block_default_resource_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filter_list_catalog_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider_manager.h"
@@ -50,10 +51,12 @@ AdBlockService::SourceProviderObserver::SourceProviderObserver(
     AdBlockResourceProvider* resource_provider,
     AdBlockFiltersProviderManager* filters_provider_manager,
     ShouldLoadFilterSetCallback should_load_filter_set,
+    ComputeCacheKeyCallback compute_cache_key,
     bool engine_is_default,
     scoped_refptr<base::SequencedTaskRunner> task_runner)
     : on_resources_loaded_(std::move(on_resources_loaded)),
       should_load_filter_set_(should_load_filter_set),
+      compute_cache_key_(std::move(compute_cache_key)),
       engine_is_default_(engine_is_default),
       task_runner_(std::move(task_runner)),
       resource_provider_(resource_provider),
@@ -77,6 +80,8 @@ void AdBlockService::SourceProviderObserver::OnChanged(bool is_default_engine) {
     // Skip updates that have already been cached.
     return;
   }
+  // Capture the cache key now while it matches the provider state being loaded.
+  cache_key_ = compute_cache_key_.Run();
   auto on_loaded_cb =
       base::BindOnce(&AdBlockService::SourceProviderObserver::OnFilterSetLoaded,
                      weak_factory_.GetWeakPtr());
@@ -124,7 +129,8 @@ void AdBlockService::SourceProviderObserver::OnFilterSetCreated(
 void AdBlockService::SourceProviderObserver::OnResourcesLoaded(
     AdblockResourceStorageBox storage) {
   on_resources_loaded_.Run(
-      engine_is_default_, std::exchange(dat_, std::nullopt),
+      engine_is_default_, std::exchange(cache_key_, std::string()),
+      std::exchange(dat_, std::nullopt),
       std::exchange(filter_set_, nullptr), std::move(storage));
 }
 
@@ -229,7 +235,7 @@ AdBlockService::AdBlockService(
   const auto make_on_resources_loaded_callback = base::BindRepeating(
       &AdBlockService::OnResourcesLoaded, base::Unretained(this));
 
-  const auto should_load_filter_state_callback = base::BindRepeating(
+  const auto should_load_filter_set_callback = base::BindRepeating(
       [](AdBlockDATCacheManager* cache, bool is_default_engine) {
         if (!base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
           return true;
@@ -238,16 +244,27 @@ AdBlockService::AdBlockService(
       },
       base::Unretained(dat_cache_manager_.get()));
 
+  const auto compute_cache_key_callback = base::BindRepeating(
+      [](AdBlockDATCacheManager* cache, bool is_default_engine) {
+        if (!base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
+          return std::string();
+        }
+        return cache->ComputeCombinedCacheKey(is_default_engine);
+      },
+      base::Unretained(dat_cache_manager_.get()));
+
   default_service_observer_ = std::make_unique<SourceProviderObserver>(
       make_on_resources_loaded_callback, resource_provider_.get(),
       filters_provider_manager_.get(),
-      base::BindRepeating(should_load_filter_state_callback, true), true,
+      base::BindRepeating(should_load_filter_set_callback, true),
+      base::BindRepeating(compute_cache_key_callback, true), true,
       task_runner_);
   additional_filters_service_observer_ =
       std::make_unique<SourceProviderObserver>(
           make_on_resources_loaded_callback, resource_provider_.get(),
           filters_provider_manager_.get(),
-          base::BindRepeating(should_load_filter_state_callback, false), false,
+          base::BindRepeating(should_load_filter_set_callback, false),
+          base::BindRepeating(compute_cache_key_callback, false), false,
           task_runner_);
 }
 
@@ -259,6 +276,7 @@ AdBlockService::~AdBlockService() {
 
 void AdBlockService::OnResourcesLoaded(
     bool is_default_engine,
+    std::string cache_key,
     std::optional<DATFileDataBuffer> dat,
     std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set,
     AdblockResourceStorageBox storage) {
@@ -278,8 +296,7 @@ void AdBlockService::OnResourcesLoaded(
       NotifyOnDATLoaded(is_default_engine, false);
     }
   } else {
-    bool should_cache =
-        base::FeatureList::IsEnabled(features::kAdblockDATCache);
+    bool should_cache = !cache_key.empty();
     task_runner_->PostTaskAndReplyWithResult(
         FROM_HERE,
         base::BindOnce(
@@ -298,7 +315,8 @@ void AdBlockService::OnResourcesLoaded(
             base::Unretained(engine_wrapper_.get()), is_default_engine,
             should_cache, std::move(filter_set), std::move(storage)),
         base::BindOnce(&AdBlockService::OnEngineLoaded,
-                       weak_factory_.GetWeakPtr(), is_default_engine));
+                       weak_factory_.GetWeakPtr(), is_default_engine,
+                       std::move(cache_key)));
     if (should_cache) {
       dat_cache_manager_->set_allow_dat_loading(false);
     }
@@ -317,6 +335,7 @@ void AdBlockService::NotifyOnDATLoaded(bool is_default_engine, bool success) {
 
 void AdBlockService::OnEngineLoaded(
     bool is_default_engine,
+    std::string cache_key,
     std::pair<bool, std::optional<DATFileDataBuffer>> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto [load_success, serialized_dat] = std::move(result);
@@ -324,7 +343,8 @@ void AdBlockService::OnEngineLoaded(
     dat_cache_manager_->WriteDATFile(
         is_default_engine, std::move(*serialized_dat),
         base::BindOnce(&AdBlockService::OnDATFileWritten,
-                       weak_factory_.GetWeakPtr(), is_default_engine));
+                       weak_factory_.GetWeakPtr(), is_default_engine,
+                       std::move(cache_key)));
   } else {
     for (auto& observer : observers_) {
       observer.OnFilterListLoaded(is_default_engine, load_success);
@@ -332,10 +352,12 @@ void AdBlockService::OnEngineLoaded(
   }
 }
 
-void AdBlockService::OnDATFileWritten(bool is_default_engine, bool success) {
+void AdBlockService::OnDATFileWritten(bool is_default_engine,
+                                      std::string cache_key,
+                                      bool success) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (success) {
-    dat_cache_manager_->StoreCacheKey(is_default_engine);
+  if (success && !cache_key.empty()) {
+    dat_cache_manager_->StoreCacheKey(is_default_engine, cache_key);
   }
   for (auto& observer : observers_) {
     observer.OnFilterListLoaded(is_default_engine, success);

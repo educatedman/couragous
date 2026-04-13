@@ -89,16 +89,13 @@ bool AdBlockDATCacheManager::ShouldLoadFilterSet(bool is_default_engine) const {
   return cached_key.empty() || cached_key != combined_key;
 }
 
-void AdBlockDATCacheManager::StoreCacheKey(bool is_default_engine) {
+void AdBlockDATCacheManager::StoreCacheKey(bool is_default_engine,
+                                           const std::string& cache_key) {
   CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
-  std::string combined_key = ComputeCombinedCacheKey(is_default_engine);
-  if (!combined_key.empty()) {
-    if (!local_state_) {
-      CHECK_IS_TEST();
-    } else {
-      local_state_->SetString(CacheHashPrefName(is_default_engine),
-                              combined_key);
-    }
+  if (!local_state_) {
+    CHECK_IS_TEST();
+  } else {
+    local_state_->SetString(CacheHashPrefName(is_default_engine), cache_key);
   }
 }
 

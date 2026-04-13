@@ -80,16 +80,20 @@ class AdBlockService {
     // If filter_set is non-null, calls Load; otherwise calls UseResources.
     using OnResourcesLoadedCallback = base::RepeatingCallback<void(
         bool,
+        std::string,
         std::optional<DATFileDataBuffer>,
         std::unique_ptr<rust::Box<adblock::FilterSet>>,
         AdblockResourceStorageBox)>;
     using ShouldLoadFilterSetCallback = base::RepeatingCallback<bool()>;
+    using ComputeCacheKeyCallback =
+        base::RepeatingCallback<std::string()>;
 
     SourceProviderObserver(
         OnResourcesLoadedCallback on_resources_loaded,
         AdBlockResourceProvider* resource_provider,
         AdBlockFiltersProviderManager* filters_provider_manager,
         ShouldLoadFilterSetCallback should_load_filter_set,
+        ComputeCacheKeyCallback compute_cache_key,
         bool engine_is_default,
         scoped_refptr<base::SequencedTaskRunner> task_runner);
 
@@ -113,10 +117,12 @@ class AdBlockService {
 
     OnResourcesLoadedCallback on_resources_loaded_;
     ShouldLoadFilterSetCallback should_load_filter_set_;
+    ComputeCacheKeyCallback compute_cache_key_;
     const bool engine_is_default_;
 
     std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set_;
     std::optional<DATFileDataBuffer> dat_;
+    std::string cache_key_;
     scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
     raw_ptr<AdBlockResourceProvider> resource_provider_ = nullptr;  // not owned
@@ -195,14 +201,19 @@ class AdBlockService {
 
   void OnResourcesLoaded(
       bool is_default_engine,
+      std::string cache_key,
       std::optional<DATFileDataBuffer> dat,
       std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set,
       AdblockResourceStorageBox storage);
 
   void NotifyOnDATLoaded(bool is_default_engine, bool success);
-  void OnEngineLoaded(bool is_default_engine,
-                      std::pair<bool, std::optional<DATFileDataBuffer>> result);
-  void OnDATFileWritten(bool is_default_engine, bool success);
+  void OnEngineLoaded(
+      bool is_default_engine,
+      std::string cache_key,
+      std::pair<bool, std::optional<DATFileDataBuffer>> result);
+  void OnDATFileWritten(bool is_default_engine,
+                        std::string cache_key,
+                        bool success);
   void OnReadCachedDATFiles(std::optional<DATFileDataBuffer> default_dat,
                             std::optional<DATFileDataBuffer> additional_dat);
 

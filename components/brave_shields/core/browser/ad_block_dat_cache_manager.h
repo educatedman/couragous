@@ -46,8 +46,10 @@ class AdBlockDATCacheManager {
   // Computes the combined cache key from all providers for the given engine.
   std::string ComputeCombinedCacheKey(bool is_default_engine) const;
 
-  // Writes the combined cache key to prefs after a successful engine build.
-  void StoreCacheKey(bool is_default_engine);
+  // Writes the given cache key to prefs after a successful engine build.
+  // The key should have been captured at load time to match the provider
+  // state that was used to build the engine.
+  void StoreCacheKey(bool is_default_engine, const std::string& cache_key);
 
   // Writes a serialized DAT buffer to disk atomically.
   // Calls |on_complete| with success/failure.

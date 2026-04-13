@@ -59,7 +59,7 @@ TEST_F(AdBlockDATCacheManagerTest, ShouldSkipWhenCacheKeyMatches) {
   AdBlockDATCacheManager cache(&prefs_, &manager_, profile_dir_.GetPath());
 
   // Store the cache key (simulates a previous successful build).
-  cache.StoreCacheKey(true);
+  cache.StoreCacheKey(true, cache.ComputeCombinedCacheKey(true));
 
   // Now the combined key matches the cached key — should skip loading.
   EXPECT_FALSE(cache.ShouldLoadFilterSet(true));
@@ -86,7 +86,7 @@ TEST_F(AdBlockDATCacheManagerTest, StoreCacheKeyWritesToPrefs) {
 
   EXPECT_EQ(prefs_.GetString(prefs::kAdBlockDefaultCacheHash), "");
 
-  cache.StoreCacheKey(true);
+  cache.StoreCacheKey(true, cache.ComputeCombinedCacheKey(true));
 
   EXPECT_NE(prefs_.GetString(prefs::kAdBlockDefaultCacheHash), "");
   EXPECT_EQ(prefs_.GetString(prefs::kAdBlockDefaultCacheHash),
