@@ -229,9 +229,14 @@ AdBlockService::AdBlockService(
   const auto make_on_resources_loaded_callback = base::BindRepeating(
       &AdBlockService::OnResourcesLoaded, base::Unretained(this));
 
-  const auto should_load_filter_state_callback =
-      base::BindRepeating(&AdBlockDATCacheManager::ShouldLoadFilterSet,
-                          base::Unretained(dat_cache_manager_.get()));
+  const auto should_load_filter_state_callback = base::BindRepeating(
+      [](AdBlockDATCacheManager* cache, bool is_default_engine) {
+        if (!base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
+          return true;
+        }
+        return cache->ShouldLoadFilterSet(is_default_engine);
+      },
+      base::Unretained(dat_cache_manager_.get()));
 
   default_service_observer_ = std::make_unique<SourceProviderObserver>(
       make_on_resources_loaded_callback, resource_provider_.get(),
@@ -329,7 +334,7 @@ void AdBlockService::OnEngineLoadedAndSerialized(
 
 void AdBlockService::OnDatCached(bool is_default_engine, bool success) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (success) {
+  if (success && base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
     dat_cache_manager_->StoreCacheKey(is_default_engine);
   }
   for (auto& observer : observers_) {

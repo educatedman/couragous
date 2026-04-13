@@ -65,6 +65,7 @@ AdBlockDATCacheManager::~AdBlockDATCacheManager() = default;
 
 std::string AdBlockDATCacheManager::ComputeCombinedCacheKey(
     bool is_default_engine) const {
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
   std::vector<std::string> keys;
   for (auto* provider : provider_manager_->GetProviders(is_default_engine)) {
     auto key = provider->GetCacheKey();
@@ -77,9 +78,7 @@ std::string AdBlockDATCacheManager::ComputeCombinedCacheKey(
 }
 
 bool AdBlockDATCacheManager::ShouldLoadFilterSet(bool is_default_engine) const {
-  if (!base::FeatureList::IsEnabled(features::kAdblockDATCache)) {
-    return true;
-  }
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
   if (!local_state_) {
     CHECK_IS_TEST();
     return true;
@@ -91,6 +90,7 @@ bool AdBlockDATCacheManager::ShouldLoadFilterSet(bool is_default_engine) const {
 }
 
 void AdBlockDATCacheManager::StoreCacheKey(bool is_default_engine) {
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
   std::string combined_key = ComputeCombinedCacheKey(is_default_engine);
   if (!combined_key.empty()) {
     if (!local_state_) {
@@ -106,6 +106,7 @@ void AdBlockDATCacheManager::WriteDATFile(
     bool is_default_engine,
     DATFileDataBuffer dat,
     base::OnceCallback<void(bool)> on_complete) {
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE,
       {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
@@ -126,6 +127,7 @@ void AdBlockDATCacheManager::WriteDATFile(
 void AdBlockDATCacheManager::ReadCachedDATFiles(
     base::OnceCallback<void(std::optional<DATFileDataBuffer>,
                             std::optional<DATFileDataBuffer>)> on_complete) {
+  CHECK(base::FeatureList::IsEnabled(features::kAdblockDATCache));
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE,
       {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},

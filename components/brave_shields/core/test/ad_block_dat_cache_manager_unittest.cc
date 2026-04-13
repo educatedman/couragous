@@ -173,37 +173,4 @@ TEST_F(AdBlockDATCacheManagerTest, AllowDatLoadingFlag) {
   EXPECT_FALSE(cache.allow_dat_loading());
 }
 
-class AdBlockDATCacheManagerDisabledTest : public testing::Test {
- public:
-  AdBlockDATCacheManagerDisabledTest() {
-    feature_list_.InitAndDisableFeature(features::kAdblockDATCache);
-  }
-
-  void SetUp() override {
-    ASSERT_TRUE(profile_dir_.CreateUniqueTempDir());
-    prefs_.registry()->RegisterStringPref(prefs::kAdBlockDefaultCacheHash, "");
-    prefs_.registry()->RegisterStringPref(prefs::kAdBlockAdditionalCacheHash,
-                                          "");
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-  base::test::TaskEnvironment task_environment_;
-  base::ScopedTempDir profile_dir_;
-  TestingPrefServiceSimple prefs_;
-  AdBlockFiltersProviderManager manager_;
-};
-
-TEST_F(AdBlockDATCacheManagerDisabledTest,
-       ShouldAlwaysLoadWhenFeatureDisabled) {
-  TestFiltersProvider provider("||example.com^", true, 0);
-  provider.RegisterAsSourceProvider(&manager_);
-
-  AdBlockDATCacheManager cache(&prefs_, &manager_, profile_dir_.GetPath());
-  cache.StoreCacheKey(true);
-
-  // Even with matching cache, should load when feature is disabled.
-  EXPECT_TRUE(cache.ShouldLoadFilterSet(true));
-}
-
 }  // namespace brave_shields
