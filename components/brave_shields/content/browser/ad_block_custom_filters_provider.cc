@@ -40,13 +40,17 @@ void AddDATBufferToFilterSet(uint8_t permission_mask,
 // i.e. the maximum possible uint8_t.
 constexpr uint8_t kCustomFiltersPermissionLevel = UINT8_MAX;
 
+std::string ComputeCacheHash(std::string_view content) {
+  return base::NumberToString(base::FastHash(content));
+}
+
 }  // namespace
 
 AdBlockCustomFiltersProvider::AdBlockCustomFiltersProvider(
     PrefService* local_state,
     AdBlockFiltersProviderManager* manager)
     : AdBlockFiltersProvider(false, manager), local_state_(local_state) {
-  cached_hash_ = base::NumberToString(base::FastHash(GetCustomFilters()));
+  cached_hash_ = ComputeCacheHash(GetCustomFilters());
   NotifyObservers(engine_is_default_);
 }
 
@@ -112,7 +116,7 @@ bool AdBlockCustomFiltersProvider::UpdateCustomFilters(
     return false;
   }
   local_state_->SetString(prefs::kAdBlockCustomFilters, custom_filters);
-  cached_hash_ = base::NumberToString(base::FastHash(custom_filters));
+  cached_hash_ = ComputeCacheHash(custom_filters);
 
   NotifyObservers(engine_is_default_);
 
