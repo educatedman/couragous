@@ -557,7 +557,7 @@ TEST_F(AdBlockServiceQueuedTest, FilterSetLoadingBlocksDATLoading) {
   }
   ASSERT_FALSE(service->GetDATCacheManagerForTesting()->allow_dat_loading());
 
-  // Drain thread pool (DAT serialize + write) and main thread (OnDatCached
+  // Drain thread pool (DAT serialize + write) and main thread (OnDATFileWritten
   // reply) so the cache hash pref is written.
   task_environment_.RunUntilIdle();
   ASSERT_NE(prefs_.GetString(prefs::kAdBlockAdditionalCacheHash), "");
