@@ -64,8 +64,6 @@ public class BraveNewTabPage extends NewTabPage {
     private final BottomSheetController mBottomSheetController;
     private final NonNullObservableSupplier<Integer> mTabStripHeightSupplier;
 
-    private final Activity mActivity;
-
     public BraveNewTabPage(
             Activity activity,
             BrowserControlsStateProvider browserControlsStateProvider,
@@ -117,7 +115,6 @@ public class BraveNewTabPage extends NewTabPage {
                 topInsetProvider,
                 startupMetricsTracker);
 
-        mActivity = activity;
         mBottomSheetController = bottomSheetController;
         mTabStripHeightSupplier = tabStripHeightSupplier;
 
