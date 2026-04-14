@@ -151,38 +151,38 @@ class AIChatUIPageHandler : public mojom::AIChatUIHandler,
   void OnFilesUploaded(
       UploadFileCallback callback,
       std::optional<std::vector<mojom::UploadedFilePtr>> uploaded_files);
-#if !BUILDFLAG(IS_ANDROID)
-  void ExtractTextFiles(
-      UploadFileCallback callback,
-      std::optional<std::vector<mojom::UploadedFilePtr>> uploaded_files);
-#endif
   void OnAllPdfTextsExtracted(
       UploadFileCallback callback,
       std::optional<std::vector<mojom::UploadedFilePtr>> uploaded_files,
       std::vector<std::pair<size_t, std::optional<std::string>>> results);
-#if !BUILDFLAG(IS_ANDROID)
-  void OnAllTextFilesExtracted(
-      UploadFileCallback callback,
-      std::optional<std::vector<mojom::UploadedFilePtr>> uploaded_files,
-      std::vector<std::pair<size_t, std::optional<std::string>>> results);
-#endif
   void FinishUpload(
       UploadFileCallback callback,
       std::optional<std::vector<mojom::UploadedFilePtr>> uploaded_files);
 
 #if !BUILDFLAG(IS_ANDROID)
+  // Kicks off text extraction for all kText files in the upload batch.
+  void ExtractTextFiles(
+      UploadFileCallback callback,
+      std::optional<std::vector<mojom::UploadedFilePtr>> uploaded_files);
+  // Collects results from the barrier callback and applies extracted text.
+  void OnAllTextFilesExtracted(
+      UploadFileCallback callback,
+      std::optional<std::vector<mojom::UploadedFilePtr>> uploaded_files,
+      std::vector<std::pair<size_t, std::optional<std::string>>> results);
+  // Per-file callback from the barrier used in ExtractTextFiles.
   void OnSingleTextFileExtracted(
       TextFileExtractor* extractor_ptr,
       size_t file_index,
       base::OnceCallback<void(std::pair<size_t, std::optional<std::string>>)>
           barrier_cb,
       std::optional<std::string> extracted_text);
+  // Callback for ProcessTextFile's single-file extraction.
   void OnTextFileExtracted(TextFileExtractor* extractor_ptr,
                            std::string filename,
                            std::vector<uint8_t> file_data,
                            ProcessTextFileCallback callback,
                            std::optional<std::string> extracted_text);
-#endif
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_PDF)
   void OnSinglePdfTextExtracted(
