@@ -1,9 +1,9 @@
 diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
-index c16935b0a78658639a9ad86af10614172bfbb7da..3b926c3969edeb52575df062293e7bdf436836a9 100644
+index a8eadfc9e614d9fcf4b2e97594f63b8fd889293e..e6f895b3c16aeaaa647b1d1920511421bb08592a 100644
 --- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
 +++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
-@@ -597,6 +597,7 @@ void ToolbarView::Init() {
-     media_button_ = AddChildView(std::move(media_button));
+@@ -571,6 +571,7 @@ void ToolbarView::Init() {
+     }
    }
  
 +  BRAVE_TOOLBAR_VIEW_INIT
