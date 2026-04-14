@@ -370,9 +370,8 @@ source_set("browser_tests") {
       "ai_chat_ui_browsertest.cc",
       "code_execution_tool_browsertest.cc",
       "page_content_fetcher_browsertest.cc",
+      "text_file_extractor_browsertest.cc",
     ]
-
-    sources += [ "text_file_extractor_browsertest.cc" ]
 
     if (enable_pdf) {
       sources += [ "pdf_text_extractor_browsertest.cc" ]
