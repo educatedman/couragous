@@ -1633,7 +1633,6 @@ inline constexpr webui::LocalizedString kLocalizedStrings[] = {
      IDS_BRAVE_WALLET_NFTS_TAB_EMPTY_STATE_SUBHEADING},
     {"braveNftsTabEmptyStateDisclaimer",
      IDS_BRAVE_WALLET_NFTS_TAB_EMPTY_STATE_DISCLAIMER},
-    {"braveNftsTabHide", IDS_BRAVE_WALLET_NFTS_TAB_HIDE},
     {"braveNftsTabUnhide", IDS_BRAVE_WALLET_NFTS_TAB_UNHIDE},
     {"braveNftsTabEdit", IDS_BRAVE_WALLET_NFTS_TAB_EDIT},
     {"braveWalletNftUnspam", IDS_BRAVE_WALLET_NFT_UNSPAM},
