@@ -68,7 +68,7 @@ class AdBlockService {
     Observer() = default;
     ~Observer() override = default;
     virtual void OnFilterListLoaded(bool is_default_engine, bool success) {}
-    virtual void OnDATFileRead(bool is_default_engine, bool success) {}
+    virtual void OnDATLoaded(bool is_default_engine, bool success) {}
     virtual void OnResourcesLoaded(bool is_default_engine) {}
   };
 
@@ -201,6 +201,7 @@ class AdBlockService {
   AdBlockDefaultResourceProvider* GetDefaultResourceProviderForTesting();
   base::SequencedTaskRunner* GetTaskRunnerForTesting();
   AdBlockDATCacheManager* GetDATCacheManagerForTesting();
+  bool IsDATLoadedForTesting(bool is_default_engine) const;
 
  private:
   static std::string g_ad_block_dat_file_version_;
@@ -212,7 +213,7 @@ class AdBlockService {
       std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set,
       AdblockResourceStorageBox storage);
 
-  void NotifyOnDATFileRead(bool is_default_engine, bool success);
+  void NotifyOnDATLoaded(bool is_default_engine, bool success);
   void OnEngineLoaded(bool is_default_engine,
                       std::string cache_key,
                       std::pair<bool, std::optional<DATFileDataBuffer>> result);
@@ -285,6 +286,10 @@ class AdBlockService {
       GUARDED_BY_CONTEXT(sequence_checker_);
 
   base::ObserverList<Observer> observers_;
+
+  bool default_dat_loaded_ = false;
+  bool additional_dat_loaded_ = false;
+
   SEQUENCE_CHECKER(sequence_checker_);
 
   base::WeakPtrFactory<AdBlockService> weak_factory_{this};
