@@ -9,12 +9,8 @@ declare_args() {
   enable_brave_rewards = !is_brave_origin_branded
   enable_gemini_wallet = is_mac || is_linux || is_win || is_android
 
-  bitflyer_production_client_id = ""
-  bitflyer_production_client_secret = ""
   bitflyer_production_fee_address = ""
   bitflyer_production_url = ""
-  bitflyer_sandbox_client_id = ""
-  bitflyer_sandbox_client_secret = ""
   bitflyer_sandbox_fee_address = ""
   bitflyer_sandbox_url = ""
 
@@ -46,8 +42,6 @@ declare_args() {
 # changes to this block, ensure that "release-test" passes in CI before merging.
 if (is_official_build) {
   if (enable_brave_rewards && target_os != "ios") {
-    assert(bitflyer_production_client_id != "")
-    assert(bitflyer_production_client_secret != "")
     assert(bitflyer_production_fee_address != "")
     assert(bitflyer_production_url != "")
     assert(gemini_production_api_url != "")
