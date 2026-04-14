@@ -219,13 +219,11 @@ void AdBlockServiceTest::AddNewRules(const std::string& rules,
       rules, first_party_protections, permission_mask);
   brave_shields::AdBlockService* ad_block_service =
       g_brave_browser_process->ad_block_service();
+  EngineTestObserver engine_observer(
+      ad_block_service, first_party_protections /* is_default_engine */);
   source_provider->RegisterAsSourceProvider(ad_block_service);
   source_providers_.push_back(std::move(source_provider));
 
-  auto& engine = first_party_protections
-                     ? ad_block_service->GetDefaultEngineForTesting()
-                     : ad_block_service->GetAdditionalFiltersEngineForTesting();
-  EngineTestObserver engine_observer(&engine);
   engine_observer.Wait();
 }
 
@@ -282,6 +280,7 @@ void AdBlockServiceTest::UpdateAdBlockInstanceWithRules(
 
   brave_shields::AdBlockService* service =
       g_brave_browser_process->ad_block_service();
+  EngineTestObserver engine_observer(service, true /* is_default_engine */);
 
   auto& component_providers =
       component_service_manager()->component_filters_providers();
@@ -291,8 +290,6 @@ void AdBlockServiceTest::UpdateAdBlockInstanceWithRules(
   EXPECT_TRUE(provider);
   provider->OnComponentReady(component_path);
 
-  auto& engine = service->GetDefaultEngineForTesting();
-  EngineTestObserver engine_observer(&engine);
   engine_observer.Wait();
 }
 
@@ -305,10 +302,10 @@ void AdBlockServiceTest::UpdateCustomAdBlockInstanceWithRules(
     const std::string& rules) {
   brave_shields::AdBlockService* ad_block_service =
       g_brave_browser_process->ad_block_service();
+  EngineTestObserver engine_observer(ad_block_service,
+                                     false /* is_default_engine */);
   ad_block_service->custom_filters_provider()->UpdateCustomFilters(rules);
 
-  auto& engine = ad_block_service->GetAdditionalFiltersEngineForTesting();
-  EngineTestObserver engine_observer(&engine);
   engine_observer.Wait();
 }
 
@@ -351,7 +348,6 @@ void AdBlockServiceTest::NavigateToURL(const GURL& url) {
 
 void AdBlockServiceTest::InstallComponent(
     const brave_shields::FilterListCatalogEntry& catalog_entry) {
-  auto* service = g_brave_browser_process->ad_block_service();
   std::vector<brave_shields::FilterListCatalogEntry> filter_list_catalog(
       component_service_manager()->GetFilterListCatalog());
   filter_list_catalog.push_back(catalog_entry);
@@ -366,14 +362,14 @@ void AdBlockServiceTest::InstallComponent(
     auto& component_providers =
         component_service_manager()->component_filters_providers();
 
+    EngineTestObserver engine_observer(
+        g_brave_browser_process->ad_block_service(),
+        catalog_entry.first_party_protections /* is_default_engine */);
+
     auto& provider = component_providers.at(catalog_entry.uuid);
     EXPECT_TRUE(provider);
     provider->OnComponentReady(component_path);
 
-    auto& engine = catalog_entry.first_party_protections
-                       ? service->GetDefaultEngineForTesting()
-                       : service->GetAdditionalFiltersEngineForTesting();
-    EngineTestObserver engine_observer(&engine);
     engine_observer.Wait();
   }
 }
