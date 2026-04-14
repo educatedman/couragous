@@ -36,6 +36,17 @@ constexpr char kProceduralActionsScript[] =
           };
           CC.proceduralActionFilters = JSON.parse($2).filter(f => takeStyleFilter(f));
           CC.hasProceduralActions = CC.proceduralActionFilters.length > 0;
+          if (CC.hasProceduralActions &&
+              typeof CC.executeProceduralActions === 'function') {
+            CC.proceduralActionsStarted = true;
+            const run = () => CC.executeProceduralActions();
+            if (document.readyState !== 'loading') {
+              run();
+            } else {
+              document.addEventListener(
+                'DOMContentLoaded', run, {once: true});
+            }
+          }
           return stylesheet;
         })();)";
 

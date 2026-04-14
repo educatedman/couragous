@@ -842,4 +842,9 @@ const executeProceduralActions = (added?: Element[]) => {
   }
 }
 
-if (CC.hasProceduralActions) executeProceduralActions()
+;(CC as any).executeProceduralActions =
+  (CC as any).executeProceduralActions || executeProceduralActions
+
+if (CC.hasProceduralActions && !(CC as any).proceduralActionsStarted) {
+  executeProceduralActions()
+}
