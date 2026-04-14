@@ -46,7 +46,10 @@ interface LocalAIService {
   // Returns a PassageEmbedder bound directly to the renderer worker.
   // Creates the background WebContents if needed. If the factory is
   // not yet registered, the callback is deferred until it is.
-  // Callers are responsible for closing the remote when it is not
-  // in use.
+  // Callers are responsible for closing the remote when not in use.
   GetPassageEmbedder() => (pending_remote<PassageEmbedder>? embedder);
+
+  // Called when all embedding work is complete. The service closes
+  // the background WebContents to free memory.
+  NotifyPassageEmbedderIdle();
 };
