@@ -1,9 +1,11 @@
 include_rules = [
+  "+brave/components/brave_shields/content/test",
   "+components/content_settings",
   "+components/prefs",
   "+components/sync_preferences/testing_pref_service_syncable.h",
   "+content/public/test",
   "+services/network/public",
+  "+third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h",
 ]
 
 specific_include_rules = {

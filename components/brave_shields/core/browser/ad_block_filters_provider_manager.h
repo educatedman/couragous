@@ -6,6 +6,7 @@
 #ifndef BRAVE_COMPONENTS_BRAVE_SHIELDS_CORE_BROWSER_AD_BLOCK_FILTERS_PROVIDER_MANAGER_H_
 #define BRAVE_COMPONENTS_BRAVE_SHIELDS_CORE_BROWSER_AD_BLOCK_FILTERS_PROVIDER_MANAGER_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,9 +56,29 @@ class AdBlockFiltersProviderManager : public AdBlockFiltersProvider,
   void RemoveProvider(AdBlockFiltersProvider* provider,
                       bool is_for_default_engine);
 
+  void ForceNotifyObserver(AdBlockFiltersProvider::Observer& observer,
+                           bool is_default_engine);
+
+  // When set, AreAllProvidersInitialized returns false until
+  // OnComponentProvidersRegistered is called. Used when a cached DAT
+  // exists so we don't trigger a premature filter set rebuild before
+  // all component providers have registered from the catalog.
+  void SetWaitForComponentProviders(bool wait);
+
+  // Called by AdBlockComponentServiceManager after all component providers
+  // have been registered from the catalog.
+  void OnComponentProvidersRegistered();
+
   std::string GetNameForDebugging() override;
 
+  const base::flat_set<AdBlockFiltersProvider*>& GetProviders(
+      bool is_for_default_engine) const;
+
  private:
+  bool AreAllProvidersInitialized(bool is_for_default_engine) const;
+
+  std::optional<std::string> GetCacheKey() const override;
+
   void FinishCombinating(
       base::OnceCallback<
           void(base::OnceCallback<void(rust::Box<adblock::FilterSet>*)>)> cb,
@@ -67,6 +88,9 @@ class AdBlockFiltersProviderManager : public AdBlockFiltersProvider,
 
   base::flat_set<AdBlockFiltersProvider*> default_engine_filters_providers_;
   base::flat_set<AdBlockFiltersProvider*> additional_engine_filters_providers_;
+
+  bool wait_for_component_providers_ = false;
+  bool component_providers_registered_ = false;
 
   base::CancelableTaskTracker task_tracker_;
 

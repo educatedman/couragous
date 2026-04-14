@@ -5,17 +5,21 @@
 
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider_manager.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/barrier_callback.h"
 #include "base/check.h"
 #include "base/location.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
+#include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/trace_event/trace_event.h"
+#include "brave/components/brave_shields/core/browser/ad_block_filters_provider.h"
 
 namespace brave_shields {
 
@@ -45,20 +49,70 @@ void AdBlockFiltersProviderManager::RemoveProvider(
   NotifyObservers(is_for_default_engine);
 }
 
+void AdBlockFiltersProviderManager::ForceNotifyObserver(
+    AdBlockFiltersProvider::Observer& observer,
+    bool is_for_default_engine) {
+  if (AreAllProvidersInitialized(is_for_default_engine)) {
+    observer.OnChanged(is_for_default_engine);
+  }
+}
+
 std::string AdBlockFiltersProviderManager::GetNameForDebugging() {
   return "AdBlockFiltersProviderManager";
 }
 
+const base::flat_set<AdBlockFiltersProvider*>&
+AdBlockFiltersProviderManager::GetProviders(bool is_for_default_engine) const {
+  return is_for_default_engine ? default_engine_filters_providers_
+                               : additional_engine_filters_providers_;
+}
+
 void AdBlockFiltersProviderManager::OnChanged(bool is_for_default_engine) {
+  if (AreAllProvidersInitialized(is_for_default_engine)) {
+    NotifyObservers(is_for_default_engine);
+  }
+}
+
+void AdBlockFiltersProviderManager::SetWaitForComponentProviders(bool wait) {
+  wait_for_component_providers_ = wait;
+}
+
+void AdBlockFiltersProviderManager::OnComponentProvidersRegistered() {
+  component_providers_registered_ = true;
+  if (!wait_for_component_providers_) {
+    return;
+  }
+  // Now that all component providers are registered, check if we can
+  // trigger notifications for each engine.
+  if (AreAllProvidersInitialized(true)) {
+    NotifyObservers(true);
+  }
+  if (AreAllProvidersInitialized(false)) {
+    NotifyObservers(false);
+  }
+}
+
+bool AdBlockFiltersProviderManager::AreAllProvidersInitialized(
+    bool is_for_default_engine) const {
   auto& filters_providers = is_for_default_engine
                                 ? default_engine_filters_providers_
                                 : additional_engine_filters_providers_;
-  for (auto*& provider : filters_providers) {
+  if (filters_providers.empty()) {
+    return false;
+  }
+  // When a cached DAT exists, wait until all component providers have been
+  // registered from the catalog before allowing filter set loading. Without
+  // this, providers that are registered synchronously (e.g. custom filters)
+  // would trigger a premature rebuild that invalidates the cache.
+  if (wait_for_component_providers_ && !component_providers_registered_) {
+    return false;
+  }
+  for (auto* const& provider : filters_providers) {
     if (!provider->IsInitialized()) {
-      return;
+      return false;
     }
   }
-  NotifyObservers(is_for_default_engine);
+  return true;
 }
 
 // Use LoadDATBufferForEngine instead, for Filter Provider Manager.
@@ -101,6 +155,10 @@ void RunAllResults(
   for (auto& cb : results) {
     std::move(cb).Run(filter_set);
   }
+}
+
+std::optional<std::string> AdBlockFiltersProviderManager::GetCacheKey() const {
+  NOTREACHED();
 }
 
 void AdBlockFiltersProviderManager::FinishCombinating(
