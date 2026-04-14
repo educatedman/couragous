@@ -61,7 +61,7 @@ class DATLoadObserver : public AdBlockService::Observer {
   DATLoadObserver() = default;
   ~DATLoadObserver() override = default;
 
-  void OnDATFileLoaded(bool is_default_engine, bool success) override {
+  void OnDATFileRead(bool is_default_engine, bool success) override {
     if (is_default_engine) {
       default_loaded_ = true;
       default_success_ = success;

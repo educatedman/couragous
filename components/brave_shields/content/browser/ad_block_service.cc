@@ -119,7 +119,7 @@ void AdBlockService::SourceProviderObserver::LoadResources(
       std::move(cache_key), std::move(dat), std::move(filter_set)));
 }
 
-void AdBlockService::SourceProviderObserver::OnDATFileLoaded(
+void AdBlockService::SourceProviderObserver::OnDATFileRead(
     DATFileDataBuffer dat) {
   LoadResources(std::string(), std::move(dat), nullptr);
 }
@@ -304,10 +304,10 @@ void AdBlockService::OnResourcesLoaded(
                          base::Unretained(engine_wrapper_.get()),
                          is_default_engine, std::move(*dat),
                          std::move(storage)),
-          base::BindOnce(&AdBlockService::NotifyOnDATLoaded,
+          base::BindOnce(&AdBlockService::NotifyOnDATFileRead,
                          weak_factory_.GetWeakPtr(), is_default_engine));
     } else {
-      NotifyOnDATLoaded(is_default_engine, false);
+      NotifyOnDATFileRead(is_default_engine, false);
     }
   } else {
     bool should_cache = !cache_key.empty();
@@ -340,8 +340,8 @@ void AdBlockService::OnResourcesLoaded(
   observers_.Notify(&Observer::OnResourcesLoaded, is_default_engine);
 }
 
-void AdBlockService::NotifyOnDATLoaded(bool is_default_engine, bool success) {
-  observers_.Notify(&Observer::OnDATFileLoaded, is_default_engine, success);
+void AdBlockService::NotifyOnDATFileRead(bool is_default_engine, bool success) {
+  observers_.Notify(&Observer::OnDATFileRead, is_default_engine, success);
 }
 
 void AdBlockService::OnEngineLoaded(
@@ -377,18 +377,18 @@ void AdBlockService::OnReadCachedDATFiles(
     std::optional<DATFileDataBuffer> additional_dat) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (default_dat && dat_cache_manager_->allow_dat_loading()) {
-    default_service_observer_->OnDATFileLoaded(std::move(*default_dat));
-    NotifyOnDATLoaded(true, true);
+    default_service_observer_->OnDATFileRead(std::move(*default_dat));
+    NotifyOnDATFileRead(true, true);
   } else {
-    NotifyOnDATLoaded(true, false);
+    NotifyOnDATFileRead(true, false);
   }
 
   if (additional_dat && dat_cache_manager_->allow_dat_loading()) {
-    additional_filters_service_observer_->OnDATFileLoaded(
+    additional_filters_service_observer_->OnDATFileRead(
         std::move(*additional_dat));
-    NotifyOnDATLoaded(false, true);
+    NotifyOnDATFileRead(false, true);
   } else {
-    NotifyOnDATLoaded(false, false);
+    NotifyOnDATFileRead(false, false);
   }
 }
 

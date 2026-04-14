@@ -68,7 +68,7 @@ class AdBlockService {
     Observer() = default;
     ~Observer() override = default;
     virtual void OnFilterListLoaded(bool is_default_engine, bool success) {}
-    virtual void OnDATFileLoaded(bool is_default_engine, bool success) {}
+    virtual void OnDATFileRead(bool is_default_engine, bool success) {}
     virtual void OnResourcesLoaded(bool is_default_engine) {}
   };
 
@@ -102,7 +102,7 @@ class AdBlockService {
     // AdBlockFiltersProvider::Observer
     void OnChanged(bool is_default_engine) override;
 
-    void OnDATFileLoaded(DATFileDataBuffer dat);
+    void OnDATFileRead(DATFileDataBuffer dat);
 
    private:
     void LoadResources(
@@ -212,7 +212,7 @@ class AdBlockService {
       std::unique_ptr<rust::Box<adblock::FilterSet>> filter_set,
       AdblockResourceStorageBox storage);
 
-  void NotifyOnDATLoaded(bool is_default_engine, bool success);
+  void NotifyOnDATFileRead(bool is_default_engine, bool success);
   void OnEngineLoaded(bool is_default_engine,
                       std::string cache_key,
                       std::pair<bool, std::optional<DATFileDataBuffer>> result);
