@@ -75,6 +75,7 @@ void AIChatCredentialManager::GetPremiumStatus(
       continue;
     }
 
+    // TODO(test): blablabla
     if (*expires_at > now) {
       credential_in_cache = true;
       break;
